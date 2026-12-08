@@ -67,3 +67,36 @@ def test_renamed_copy_does_not_count_as_distinct(tmp_path):
     second.write_bytes(first.read_bytes())
     second.rename(second.with_name("copy.py"))
     assert cli(task).returncode == 2
+
+
+def test_malformed_toml_exits_with_format_error(tmp_path):
+    task = copy(tmp_path)
+    (task / "tarea.toml").write_text("[paths\n", encoding="utf-8")
+    result = cli(task)
+    assert result.returncode == 2
+    assert not result.stdout
+    assert result.stderr.startswith("Error de formato: ")
+    assert "Traceback" not in result.stderr
+
+
+def test_symlink_in_parent_of_task_root(tmp_path):
+    source_parent = tmp_path / "source"
+    task = copy(source_parent)
+    link = tmp_path / "alias"
+    link.symlink_to(source_parent, target_is_directory=True)
+    assert cli(task).returncode == 0
+    result = cli(link / task.name)
+    assert result.returncode == 2
+    assert "enlaces simbólicos" in result.stderr
+
+
+def test_two_areas_cannot_declare_the_same_path(tmp_path):
+    task = copy(tmp_path)
+    config = task / "tarea.toml"
+    original = config.read_text(encoding="utf-8")
+    changed = original.replace('referencia = "referencia"', 'referencia = "base"')
+    assert changed != original
+    config.write_text(changed, encoding="utf-8")
+    result = cli(task)
+    assert result.returncode == 2
+    assert "referencia debe estar en su propia carpeta canónica" in result.stderr

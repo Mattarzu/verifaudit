@@ -12,7 +12,9 @@ python -m verifaudit check tasks/t01
 Exit 0 means the task format is valid, not that its solutions or verifier passed.
 Exit 2 means invalid or unavailable input. No network, Docker, model calls or
 Python dependencies are needed for this command. The development tests use
-pytest: `python -m pytest -q tests/test_formato.py`.
+pytest: `python -m pip install pytest==9.2.0` and `python -m pytest -q`.
+GitHub Actions runs the test suite on Python 3.11 and 3.15 without
+configured secrets, deployments or self-hosted runners.
 
 ## Task layout
 
