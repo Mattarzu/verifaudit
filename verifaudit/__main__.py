@@ -81,7 +81,11 @@ def check(root: Path) -> tuple[str, int, int]:
     for item in (*reversed(absolute.parents), absolute):
         if not stat.S_ISDIR(kind(item)):
             raise FormatError("la ruta de tarea debe ser un directorio")
-    raw = tomllib.loads(limited(absolute / "tarea.toml").decode("utf-8"))
+    try:
+        config = limited(absolute / "tarea.toml").decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise FormatError("tarea.toml no está en UTF-8") from exc
+    raw = tomllib.loads(config)
     if set(raw) != {"version", "id", "paths"} or type(raw["version"]) is not int or raw["version"] != 1:
         raise FormatError("tarea.toml necesita version = 1, id y paths")
     name, declared = raw["id"], raw["paths"]
