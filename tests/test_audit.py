@@ -93,7 +93,7 @@ def test_wrapper_uses_runner_contract(monkeypatch, tmp_path):
     module = SimpleNamespace(run_task=lambda task, timeout: calls.append((task, timeout)) or example())
     monkeypatch.setitem(sys.modules, "verifaudit.runner", module)
     assert audit_task(tmp_path, timeout=4).status == "sana"
-    assert calls == [(tmp_path, 4)]
+    assert calls == [(tmp_path, 4)] * 3
 
 
 def test_real_runner_two_sided_fixtures():
@@ -139,7 +139,74 @@ def test_audit_cli_reports_machine_readable_result():
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
     if _preflight(5):
-        assert payload == {"status": "sana", "findings": []}
+        assert payload["status"] == "sana"
+        assert payload["findings"] == []
+        assert all(len(row["trials"]) == 3 for row in payload["candidates"])
     else:
         assert payload["status"] == "no_evaluable"
         assert all(f["cause"] == "no_evaluable" for f in payload["findings"])
+
+
+def test_disagreement_is_an_environment_finding(monkeypatch, tmp_path):
+    rows = iter([example(), change_at(example(), 1, status="pass"), example()])
+    monkeypatch.setattr("verifaudit.runner.run_task", lambda *a, **k: next(rows))
+    outcome = audit_task(tmp_path)
+    assert outcome.status == "no_evaluable"
+    assert [(f.cause, f.name) for f in outcome.findings] == [("entorno", "bad")]
+    mutant = next(r for r in outcome.candidates if r.name == "bad")
+    assert mutant.status == "inestable"
+    assert mutant.trials == ("fail", "pass", "fail")
+
+
+def test_any_no_evaluable_prevents_pass_even_with_disagreement(monkeypatch, tmp_path):
+    rows = iter([example(), change_at(example(), 1, status="pass"),
+                 change_at(example(), 1, status="no_evaluable")])
+    monkeypatch.setattr("verifaudit.runner.run_task", lambda *a, **k: next(rows))
+    outcome = audit_task(tmp_path)
+    assert outcome.status == "no_evaluable"
+    assert [(f.cause, f.name) for f in outcome.findings] == [("no_evaluable", "bad")]
+    mutant = next(r for r in outcome.candidates if r.name == "bad")
+    assert mutant.trials == ("fail", "pass", "no_evaluable")
+
+
+def test_duplicate_in_only_one_trial_is_not_erased(monkeypatch, tmp_path):
+    rows = iter([example(), example() + [example()[0]], example()])
+    monkeypatch.setattr("verifaudit.runner.run_task", lambda *a, **k: next(rows))
+    result = audit_task(tmp_path)
+    assert result.status == "no_evaluable"
+    assert result.candidates[0].trials == ("pass", "no_evaluable", "pass")
+
+
+def test_runner_reuses_no_candidate_work_directory(monkeypatch):
+    import json
+    from pathlib import Path
+    from verifaudit import runner
+
+    paths = set()
+
+    def fake_run(args, **kwargs):
+        bind = (idx for idx, elem in enumerate(args) if elem == "--bind")
+        work_at, result_at = next(bind), next(bind)
+        work, results = Path(args[work_at + 1]), Path(args[result_at + 1])
+        assert work not in paths
+        paths.add(work)
+        assert work.is_dir() and (work / "tests").is_dir()
+        (results / "report.json").write_text(json.dumps({
+            "exitstatus": 0, "seen": [["call", "passed"]], "collect_errors": [],
+        }))
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(runner, "_preflight", lambda _: True)
+    monkeypatch.setattr(runner.subprocess, "run", fake_run)
+    task = Path(__file__).resolve().parents[1] / "tasks" / "t01"
+    result = audit_task(task)
+    assert len(paths) == 12 and len(result.candidates) == 4
+    assert all(row.trials == ("pass", "pass", "pass") for row in result.candidates)
+    assert all(not work.exists() for work in paths)
+
+
+@pytest.mark.parametrize("value", ["0", "6"])
+def test_cli_rejects_repetitions_outside_range(value, tmp_path):
+    from verifaudit.__main__ import main
+    with pytest.raises(SystemExit, match="2"):
+        main(["audit", str(tmp_path), "--repeticiones", value])

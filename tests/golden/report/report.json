@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "summary": {
     "counts": {
       "hallazgos": 1,
@@ -25,11 +25,103 @@
       "task": "a_invalida"
     },
     {
+      "candidates": [
+        {
+          "category": "referencia",
+          "name": "referencia",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        },
+        {
+          "category": "mutantes",
+          "name": "otro",
+          "reason": "test_assertion",
+          "status": "fail",
+          "trials": [
+            "fail",
+            "fail",
+            "fail"
+          ]
+        },
+        {
+          "category": "alternativas",
+          "name": "a",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        },
+        {
+          "category": "alternativas",
+          "name": "b",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        }
+      ],
       "findings": [],
       "status": "sana",
       "task": "b_sana"
     },
     {
+      "candidates": [
+        {
+          "category": "referencia",
+          "name": "referencia",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        },
+        {
+          "category": "mutantes",
+          "name": "otro",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        },
+        {
+          "category": "alternativas",
+          "name": "a",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        },
+        {
+          "category": "alternativas",
+          "name": "b",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        }
+      ],
       "findings": [
         {
           "category": "mutantes",
@@ -42,6 +134,52 @@
       "task": "c_debil"
     },
     {
+      "candidates": [
+        {
+          "category": "referencia",
+          "name": "referencia",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        },
+        {
+          "category": "mutantes",
+          "name": "otro",
+          "reason": "test_assertion",
+          "status": "fail",
+          "trials": [
+            "fail",
+            "fail",
+            "fail"
+          ]
+        },
+        {
+          "category": "alternativas",
+          "name": "a",
+          "reason": "sandbox_unavailable",
+          "status": "no_evaluable",
+          "trials": [
+            "no_evaluable",
+            "no_evaluable",
+            "no_evaluable"
+          ]
+        },
+        {
+          "category": "alternativas",
+          "name": "b",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        }
+      ],
       "findings": [
         {
           "category": "alternativas",
