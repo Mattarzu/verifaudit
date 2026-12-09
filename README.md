@@ -70,3 +70,23 @@ one JSON object with `status` and ordered `findings`. A surviving mutant is
 healthy verdict. If bubblewrap is unavailable, no task is reported healthy.
 The output does not assign a numeric score. Fixtures in
 `fixtures/audit_cases/` exercise healthy, weak and biased verifiers.
+
+### Generate an aggregate report
+
+```sh
+python -m verifaudit run tasks/ --out informe.json
+```
+
+This writes `informe.json` (schema version 1) and `informe.md` to an existing
+output directory outside the input tree. Reusing the same output name
+replaces both report files. Report mode takes a single task or the immediate
+task directories in a collection. Without `--out`, the existing single-task
+command still prints one JSON line per candidate.
+
+The score is the percentage of healthy verifiers among fully evaluable
+tasks, rounded down to a whole number. A valid task with findings counts
+against the score; invalid or incompletely evaluated tasks are excluded
+and remain visible in the findings and coverage. An empty denominator is
+`null` in JSON and **N/A** in Markdown (not zero). The report describes the
+supplied synthetic cases, not the verifier's performance on unseen tasks.
+The same inputs and evaluation results yield byte-identical reports.

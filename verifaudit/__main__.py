@@ -116,6 +116,7 @@ def main(argv: list[str] | None = None) -> int:
     run = sub.add_parser("run")
     run.add_argument("task", type=Path)
     run.add_argument("--timeout", type=float, default=15.0)
+    run.add_argument("--out", type=Path, help="genera informes JSON y Markdown")
     audit = sub.add_parser("audit")
     audit.add_argument("task", type=Path)
     audit.add_argument("--timeout", type=float, default=15.0)
@@ -128,6 +129,19 @@ def main(argv: list[str] | None = None) -> int:
             reason = str(exc) if isinstance(exc, (FormatError, ValueError)) else "archivo o carpeta de tarea inaccesible"
             parser.exit(2, f"Error de formato: {reason}\n")
         print(json.dumps(result.to_dict(), ensure_ascii=False, sort_keys=True))
+        return 0
+    if args.command == "run" and args.out is not None:
+        from math import isfinite
+        from verifaudit.report import FormatError as ReportError
+        from verifaudit.report import build_report, report_paths, save_reports
+        try:
+            if not isfinite(args.timeout) or not 0 < args.timeout <= 300:
+                raise FormatError("timeout debe estar entre 0 y 300 segundos")
+            destinations = report_paths(args.out, args.task)
+            save_reports(build_report(args.task, args.timeout), destinations)
+        except (OSError, ValueError) as exc:
+            reason = str(exc) if isinstance(exc, (FormatError, ReportError)) else "ruta de entrada o salida inaccesible"
+            parser.exit(2, f"Error de informe: {reason}\n")
         return 0
     if args.command == "run":
         from verifaudit.runner import run_task
