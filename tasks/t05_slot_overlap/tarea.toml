@@ -1,0 +1,9 @@
+version = 1
+id = "t05_slot_overlap"
+
+[paths]
+base = "base"
+referencia = "referencia"
+tests = "tests"
+mutantes = "mutantes"
+alternativas = "alternativas"
