@@ -18,6 +18,7 @@ PYTHON = "/usr/bin/python3"
 DEFAULT_TIMEOUT = 15.0
 # System libraries only. No host home, source-task tree, environment, or network.
 SYSTEM_MOUNTS = ("/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc/ld.so.cache", "/etc/alternatives")
+_SYSTEM_MOUNT_ALLOWLIST = frozenset(SYSTEM_MOUNTS)
 PLUGIN = r'''
 import json
 from pathlib import Path
@@ -118,6 +119,9 @@ def run_task(task: Path, timeout: float = DEFAULT_TIMEOUT) -> list[CandidateResu
     candidates = [("referencia", "referencia", root / "referencia")]
     for category in ("mutantes", "alternativas"):
         candidates.extend((category, path.name, path) for path in sorted((root / category).iterdir()))
+    if frozenset(SYSTEM_MOUNTS) != _SYSTEM_MOUNT_ALLOWLIST:
+        return [CandidateResult(category, name, "no_evaluable", "sandbox_policy_invalid")
+                for category, name, _ in candidates]
     if not _preflight(timeout):
         return [CandidateResult(category, name, "no_evaluable", "sandbox_unavailable")
                 for category, name, _ in candidates]
