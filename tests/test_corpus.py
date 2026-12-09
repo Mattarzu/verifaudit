@@ -47,8 +47,8 @@ def sandbox_available():
 
     # Independent probe: do not let a broken production preflight turn these
     # integration tests into skips. Unknown errors are failures, not skips.
-    command = [str(binary), "--unshare-all"]
-    for path in ("/usr", "/lib", "/lib64"):
+    command = [str(binary), "--unshare-all", "--die-with-parent", "--clearenv"]
+    for path in ("/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc/ld.so.cache", "/etc/alternatives"):
         if Path(path).exists():
             command += ["--ro-bind", path, path]
     probe = subprocess.run(
@@ -65,6 +65,16 @@ def sandbox_available():
     ):
         pytest.skip(f"Host prohibits Bubblewrap namespaces: {probe.stderr.strip()}")
     assert probe.returncode == 0, probe.stderr
+    inner = subprocess.run(
+        [*command, "--setenv", "HOME", "/nonexistent",
+         "--setenv", "PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1",
+         "--", "/usr/bin/python3", "-m", "pytest", "--version"],
+        text=True, capture_output=True, timeout=5, check=False,
+        env={**os.environ, "LC_ALL": "C"},
+    )
+    if inner.returncode != 0 and "No module named pytest" in inner.stderr:
+        pytest.skip("pytest no está disponible dentro de Bubblewrap para /usr/bin/python3")
+    assert inner.returncode == 0, inner.stderr
 
 
 @pytest.mark.parametrize("task_id", EXPECTED)
