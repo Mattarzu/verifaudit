@@ -10,21 +10,30 @@ from verifaudit import runner
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_declared_mounts_and_sandbox_policy(tmp_path):
-    args = runner.sandbox_args(tmp_path / "work", tmp_path / "results", tmp_path / "plugin", tmp_path / "tests")
-    assert args[0] == "/usr/bin/bwrap"
-    assert all(flag in args for flag in ("--unshare-all", "--die-with-parent", "--clearenv"))
-    mounts = [(args[i + 1], args[i + 2]) for i, v in enumerate(args[:-2]) if v in ("--ro-bind", "--bind")]
-    allowed = set(runner.SYSTEM_MOUNTS)
-    assert all(source == target for source, target in mounts if source in allowed)
-    assert {target for source, target in mounts if source not in allowed} == {
-        "/work", "/work/tests", "/results", "/plugin/verifaudit_plugin.py"
-    }
-    assert (str(tmp_path / "work"), "/work") in mounts
-    assert str(ROOT / "tasks" / "t01" / "referencia") not in args
-    assert str(Path.home()) not in args
-    assert "/nonexistent" in args
-    assert "--share-net" not in args
+def test_declared_mounts_and_sandbox_policy(tmp_path, monkeypatch):
+    # Inspect the command only. Neither this test nor the fake paths are
+    # ever executed/mounted.
+    system = ("/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc/ld.so.cache", "/etc/alternatives")
+    monkeypatch.setattr(Path, "exists", lambda p: str(p) in system)
+    work, results, plugin, tests = (tmp_path / name for name in ("work", "results", "plugin", "tests"))
+    args = runner.sandbox_args(work, results, plugin, tests)
+    system_binds = [arg for path in system for arg in ("--ro-bind", path, path)]
+    assert args == [
+        "/usr/bin/bwrap", "--unshare-all", "--die-with-parent", "--new-session",
+        "--clearenv", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
+        "--dir", "/work", "--dir", "/results", "--dir", "/plugin",
+        *system_binds,
+        "--bind", str(work), "/work",
+        "--ro-bind", str(tests), "/work/tests",
+        "--bind", str(results), "/results",
+        "--ro-bind", str(plugin), "/plugin/verifaudit_plugin.py",
+        "--chdir", "/work", "--setenv", "PATH", "/usr/bin:/bin",
+        "--setenv", "HOME", "/nonexistent", "--setenv", "PYTHONPATH", "/plugin",
+        "--setenv", "PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1",
+        "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
+        "/usr/bin/python3", "-m", "pytest", "-q", "-p", "verifaudit_plugin",
+        "-p", "no:cacheprovider", "tests",
+    ]
 
 
 def test_missing_bwrap_is_never_pass(tmp_path, monkeypatch):
@@ -38,6 +47,25 @@ def test_failed_preflight_is_never_pass(monkeypatch):
     monkeypatch.setattr(runner, "_preflight", lambda _: False)
     results = runner.run_task(ROOT / "tasks" / "t01")
     assert all(item.status == "no_evaluable" for item in results)
+
+
+def test_pytest_missing_inside_sandbox_fails_closed(tmp_path, monkeypatch):
+    fake_binary = tmp_path / "bwrap"
+    fake_binary.touch()
+    monkeypatch.setattr(runner, "BWRAP", fake_binary)
+    calls = []
+
+    def failed_probe(argv, **kwargs):
+        calls.append(argv)
+        assert argv[-5:] == ["--", "/usr/bin/python3", "-m", "pytest", "--version"]
+        assert "--unshare-all" in argv and "--clearenv" in argv
+        return subprocess.CompletedProcess(argv, returncode=1)
+
+    monkeypatch.setattr(runner.subprocess, "run", failed_probe)
+    outcomes = runner.run_task(ROOT / "tasks" / "t01")
+    assert len(calls) == 1  # No candidate was launched.
+    assert len(outcomes) == 4
+    assert all(r.status == "no_evaluable" and r.reason == "sandbox_unavailable" for r in outcomes)
 
 
 @pytest.mark.parametrize(
@@ -91,11 +119,12 @@ def test_cli_available_or_fail_closed_and_source_unchanged(tmp_path):
         assert [r["status"] for r in got] == ["pass", "fail", "pass", "pass"]
     else:
         assert [r["status"] for r in got] == ["no_evaluable"] * 4
+        assert all(r["reason"] == "sandbox_unavailable" for r in got)
     assert before == {str(p.relative_to(task)): hashlib.sha256(p.read_bytes()).hexdigest()
                       for p in task.rglob("*") if p.is_file()}
 
 
-@pytest.mark.skipif(not runner._preflight(5), reason="bwrap namespace not available here")
+@pytest.mark.skipif(not runner._preflight(5), reason="Bubblewrap or pytest inside its sandbox is unavailable")
 @pytest.mark.parametrize(("test_source", "expected_reason"), [
     ("import pytest\n@pytest.mark.skip(reason='synthetic')\ndef test_x(): pass\n", "setup_or_teardown"),
     ("import pytest\n@pytest.fixture(autouse=True)\ndef broken(): raise RuntimeError('synthetic setup')\ndef test_x(): pass\n", "setup_or_teardown"),
