@@ -1,2 +1,45 @@
-# verifaudit
-Auditor offline de verificadores pytest en ambos sentidos: mutantes que deben fallar y soluciones correctas alternativas que deben pasar.
+# VerifAudit
+
+VerifAudit is an offline, Python 3.11+ tool for reviewing pytest verifiers.
+The intended audit uses known-wrong variants that must fail and independently
+written correct alternatives that must pass. This draft implements **format
+validation only**. It does not run candidates or score verifiers.
+
+```sh
+python -m verifaudit check tasks/t01
+```
+
+Exit 0 means the task format is valid, not that its solutions or verifier passed.
+Exit 2 means invalid or unavailable input. No network, Docker, model calls or
+Python dependencies are needed for this command. The development tests use
+pytest: `python -m pip install pytest==9.2.0` and `python -m pytest -q`.
+GitHub Actions runs the test suite on Python 3.11 and 3.15 without
+configured secrets, deployments or self-hosted runners.
+
+## Task layout
+
+```text
+tarea.toml       # version = 1, id, and a [paths] table
+base/            # initial work tree
+referencia/      # one expected solution
+tests/           # pytest files
+mutantes/        # one directory per known-wrong candidate
+alternativas/    # at least two distinct correct-candidate directories
+```
+
+Declare each area at its canonical path, for example `tests = "tests"`.
+Directories must be nonempty, and symlinks, special files and paths with parent
+traversal are rejected. Copying the same files twice does not provide a second
+alternative. The format check does not prove that alternatives are correct or
+independent. Use trusted synthetic tasks and do not modify them during a check.
+
+## Related work and next steps
+
+[Aethens](https://github.com/beastrog/aethens) already audits false accepts
+and false rejects. Its standard workflow uses Docker and it also documents
+a local mode. VerifAudit requires correct alternatives in the task format.
+The planned Linux runner uses bwrap without Docker and returns `no_evaluable`
+if the environment cannot isolate the run. Planned reports distinguish
+`verificador_debil`, `verificador_injusto`, `revisar` and
+`no_evaluable`. Missing collection, skips, setup failures and timeouts are
+not evidence that a candidate passed or that a mutant was killed.
