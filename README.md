@@ -59,3 +59,14 @@ This is a local tool for benign synthetic tasks. The tests and their candidates
 are not trusted-security certificates, nor an independent attestation against a
 deliberately hostile process. Never run production secrets or untrusted code
 without an independently reviewed execution environment.
+
+### Audit both sides
+
+`python -m verifaudit audit tasks/t01` runs the isolated candidates and emits
+one JSON object with `status` and ordered `findings`. A surviving mutant is
+`verificador_debil`, a rejected correct alternative is
+`verificador_injusto`, and a failing reference makes the task invalid as
+`referencia_falla`. A missing, ambiguous or unevaluable candidate prevents a
+healthy verdict. If bubblewrap is unavailable, no task is reported healthy.
+The output does not assign a numeric score. Fixtures in
+`fixtures/audit_cases/` exercise healthy, weak and biased verifiers.
