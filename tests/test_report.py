@@ -47,6 +47,10 @@ def test_golden_report_is_reproducible(monkeypatch, tmp_path):
         assert main(["run", str(root), "--out", str(dest)]) == 0
         assert dest.read_bytes() == (GOLDEN / "report.json").read_bytes()
         assert dest.with_suffix(".md").read_bytes() == (GOLDEN / "report.md").read_bytes()
+        legacy = tmp_path / f"legacy-{run_number}.json"
+        assert main(["run", str(root), "--out", str(legacy), "--repeticiones", "1"]) == 0
+        assert legacy.read_bytes() == (GOLDEN / "report-v1.json").read_bytes()
+        assert legacy.with_suffix(".md").read_bytes() == (GOLDEN / "report-v1.md").read_bytes()
 
 
 def test_no_evaluable_is_null_not_zero(monkeypatch, tmp_path):
@@ -96,7 +100,7 @@ def test_actual_module_cli_report(tmp_path):
     cmd = [sys.executable, "-m", "verifaudit", "run", "tasks/t01", "--out", str(out)]
     subprocess.run(cmd, cwd=ROOT, check=True, timeout=30)
     payload = json.loads(out.read_text())
-    assert payload["schema_version"] == 1
+    assert payload["schema_version"] == 2
     assert len(payload["tasks"]) == 1
     assert payload["tasks"][0]["task"] == "t01"
     assert payload["summary"]["score"] in (100, None)
