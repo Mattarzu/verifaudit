@@ -140,3 +140,17 @@ def test_real_benign_inconclusive_tests_do_not_become_fail_or_pass(
     (task / "tests" / "test_sample.py").write_text(test_source)
     result = runner.run_task(task)
     assert all(item.status == "no_evaluable" and item.reason == expected_reason for item in result)
+
+def test_runner_rejects_undeclared_mounts_before_any_process(tmp_path, monkeypatch):
+    synthetic = tmp_path / "not-on-the-allowlist"
+    synthetic.mkdir()
+    monkeypatch.setattr(runner, "SYSTEM_MOUNTS", (*runner.SYSTEM_MOUNTS, str(synthetic)))
+
+    def spawn_would_violate_policy(*args, **kwargs):
+        pytest.fail("candidate or preflight spawned despite disallowed mount")
+
+    monkeypatch.setattr(runner.subprocess, "run", spawn_would_violate_policy)
+    result = runner.run_task(ROOT / "tasks" / "t01")
+
+    assert len(result) == 4
+    assert all(item.status == "no_evaluable" and item.reason == "sandbox_policy_invalid" for item in result)
