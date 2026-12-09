@@ -1,0 +1,9 @@
+version = 1
+id = "t06_stock_counts"
+
+[paths]
+base = "base"
+referencia = "referencia"
+tests = "tests"
+mutantes = "mutantes"
+alternativas = "alternativas"

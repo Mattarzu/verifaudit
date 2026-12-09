@@ -1,0 +1,44 @@
+{
+  "t02_discount_boundary": {
+    "status": "hallazgos",
+    "findings": [
+      {
+        "cause": "verificador_debil",
+        "category": "mutantes",
+        "name": "exclusive_threshold"
+      }
+    ]
+  },
+  "t03_caption_limit": {
+    "status": "hallazgos",
+    "findings": [
+      {
+        "cause": "verificador_debil",
+        "category": "mutantes",
+        "name": "suffix_only"
+      }
+    ]
+  },
+  "t04_tag_order": {
+    "status": "hallazgos",
+    "findings": [
+      {
+        "cause": "verificador_injusto",
+        "category": "alternativas",
+        "name": "a"
+      }
+    ]
+  },
+  "t05_slot_overlap": {
+    "status": "sana",
+    "findings": []
+  },
+  "t06_stock_counts": {
+    "status": "sana",
+    "findings": []
+  },
+  "t07_batching": {
+    "status": "sana",
+    "findings": []
+  }
+}
