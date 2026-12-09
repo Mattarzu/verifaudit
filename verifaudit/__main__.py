@@ -95,7 +95,11 @@ def equivalent_mutants(raw: dict, mutants: Path) -> frozenset[str]:
 
 
 def task_manifest(root: Path) -> dict:
-    return tomllib.loads(limited(root / "tarea.toml").decode("utf-8"))
+    try:
+        config = limited(root / "tarea.toml").decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise FormatError("tarea.toml no está en UTF-8") from exc
+    return tomllib.loads(config)
 
 
 def check(root: Path) -> tuple[str, int, int]:

@@ -102,7 +102,7 @@ def test_real_runner_two_sided_fixtures():
     from verifaudit.runner import _preflight
 
     if not _preflight(5):
-        pytest.skip("bwrap no disponible; los resultados simulados se prueban arriba")
+        pytest.skip("Bubblewrap o pytest dentro del sandbox no disponible")
     root = Path(__file__).resolve().parent.parent
     healthy = audit_task(root / "tasks" / "t01")
     weak = audit_task(root / "fixtures" / "audit_cases" / "weak")

@@ -71,3 +71,21 @@ def test_runner_carries_declaration_even_if_preflight_unavailable(monkeypatch):
     out = runner.run_task(TASK)
     assert {c.name for c in out if c.declared_equivalent} == {"equivalent_loop"}
     assert {c.status for c in out} == {"no_evaluable"}
+
+
+def test_check_manifest_invalid_utf8_returns_explained_rc2(tmp_path):
+    import shutil
+    import subprocess
+    import sys
+
+    repo = Path(__file__).resolve().parents[1]
+    task = tmp_path / "utf8-task"
+    shutil.copytree(repo / "tasks" / "t01", task)
+    (task / "tarea.toml").write_bytes(bytes([255, 254]))
+    result = subprocess.run(
+        [sys.executable, "-m", "verifaudit", "check", str(task)],
+        cwd=repo, text=True, capture_output=True, check=False,
+    )
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert result.stderr == "Error de formato: tarea.toml no está en UTF-8\n"
