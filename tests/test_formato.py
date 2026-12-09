@@ -3,6 +3,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tasks" / "t01"
 
@@ -100,3 +102,42 @@ def test_two_areas_cannot_declare_the_same_path(tmp_path):
     result = cli(task)
     assert result.returncode == 2
     assert "referencia debe estar en su propia carpeta canónica" in result.stderr
+
+
+
+def test_one_alternative_rejected(tmp_path):
+    task = copy(tmp_path)
+    shutil.rmtree(task / "alternativas" / "saturacion")
+    result = cli(task)
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "alternativas necesita al menos 2" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("duplicate", ["key", "table"])
+def test_duplicate_toml_key_and_table_rejected(tmp_path, duplicate):
+    task = copy(tmp_path)
+    config = task / "tarea.toml"
+    contents = config.read_text(encoding="utf-8")
+    if duplicate == "key":
+        contents += '\ntests = "tests"\n'
+    else:
+        contents += '\n[paths]\ntests = "tests"\n'
+    config.write_text(contents, encoding="utf-8")
+    result = cli(task)
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert result.stderr.startswith("Error de formato: ")
+    assert "Traceback" not in result.stderr
+
+
+def test_invalid_utf8_has_specific_format_error(tmp_path):
+    task = copy(tmp_path)
+    (task / "tarea.toml").write_bytes(b"\xff\xfe")
+    result = cli(task)
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "tarea.toml no está en UTF-8" in result.stderr
+    assert "inaccesible" not in result.stderr
+    assert "Traceback" not in result.stderr
