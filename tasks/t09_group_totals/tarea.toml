@@ -1,0 +1,9 @@
+version = 1
+id = "t09_group_totals"
+
+[paths]
+base = "base"
+referencia = "referencia"
+tests = "tests"
+mutantes = "mutantes"
+alternativas = "alternativas"
