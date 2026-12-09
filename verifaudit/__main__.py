@@ -74,6 +74,30 @@ def distinct_variants(path: Path, minimum: int) -> int:
     return len(variants)
 
 
+def equivalent_mutants(raw: dict, mutants: Path) -> frozenset[str]:
+    """Validate declared review names against the candidate directories."""
+    if "revisar" not in raw:
+        return frozenset()
+    declaration = raw["revisar"]
+    if not isinstance(declaration, dict) or set(declaration) != {"mutantes"}:
+        raise FormatError("revisar requiere únicamente la lista mutantes")
+    names = declaration["mutantes"]
+    if not isinstance(names, list) or any(
+        not isinstance(name, str) or not IDENT.fullmatch(name) for name in names
+    ):
+        raise FormatError("revisar.mutantes requiere nombres de variantes")
+    if len(set(names)) != len(names):
+        raise FormatError("revisar.mutantes contiene nombres duplicados")
+    existing = {directory.name for directory in mutants.iterdir()}
+    if set(names) - existing:
+        raise FormatError("revisar.mutantes referencia una variante inexistente")
+    return frozenset(names)
+
+
+def task_manifest(root: Path) -> dict:
+    return tomllib.loads(limited(root / "tarea.toml").decode("utf-8"))
+
+
 def check(root: Path) -> tuple[str, int, int]:
     # Do not silently follow a symlink used as the root or as a parent path.
     absolute = root.absolute()
@@ -82,8 +106,10 @@ def check(root: Path) -> tuple[str, int, int]:
     for item in (*reversed(absolute.parents), absolute):
         if not stat.S_ISDIR(kind(item)):
             raise FormatError("la ruta de tarea debe ser un directorio")
-    raw = tomllib.loads(limited(absolute / "tarea.toml").decode("utf-8"))
-    if set(raw) != {"version", "id", "paths"} or type(raw["version"]) is not int or raw["version"] != 1:
+    raw = task_manifest(absolute)
+    required = {"version", "id", "paths"}
+    if (set(raw) not in (required, required | {"revisar"})
+            or type(raw["version"]) is not int or raw["version"] != 1):
         raise FormatError("tarea.toml necesita version = 1, id y paths")
     name, declared = raw["id"], raw["paths"]
     if not isinstance(name, str) or not IDENT.fullmatch(name):
@@ -102,6 +128,7 @@ def check(root: Path) -> tuple[str, int, int]:
         tree(paths[area])
     mutants = distinct_variants(paths["mutantes"], 1)
     alternatives = distinct_variants(paths["alternativas"], 2)
+    equivalent_mutants(raw, paths["mutantes"])
     return name, mutants, alternatives
 
 
