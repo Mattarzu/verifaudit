@@ -26,6 +26,11 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install test dependencies
         run: python -m pip install pytest==9.2.0
+      - name: Install sandbox test dependencies for the system interpreter
+        run: |
+          sudo --non-interactive apt-get update
+          sudo --non-interactive apt-get install --yes --no-install-recommends bubblewrap python3-pytest
+          /usr/bin/python3 -m pytest --version
       - name: Run tests without network
         # Only namespace setup uses sudo; tests run as the original runner UID.
         run: |
@@ -34,6 +39,10 @@ jobs:
           gid="$(id -g)"
           python_path="$(command -v python)"
           git rev-parse HEAD
+          sudo --non-interactive -- /usr/bin/unshare --net -- \
+            /usr/bin/setpriv --reuid "$uid" --regid "$gid" --clear-groups \
+            --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs \
+            "$python_path" -c 'from verifaudit.runner import _preflight; import sys; sys.exit(0 if _preflight(5) else "Bubblewrap cannot start system pytest inside the candidate sandbox")'
           sudo --non-interactive -- /usr/bin/unshare --net -- \
             /usr/bin/setpriv --reuid "$uid" --regid "$gid" --clear-groups \
             --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs \
