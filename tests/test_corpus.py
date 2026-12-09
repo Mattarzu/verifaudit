@@ -1,0 +1,79 @@
+"""Audit the original synthetic corpus with fixed expected verdicts."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from verifaudit.__main__ import check
+from verifaudit.audit import audit_task
+
+ROOT = Path(__file__).resolve().parents[1]
+TASKS = ROOT / "tasks"
+EXPECTED = json.loads((ROOT / "corpus" / "esperado.json").read_text(encoding="utf-8"))
+
+
+def test_manifest_matches_corpus_layout():
+    entries = {path.name for path in TASKS.glob("t0[2-7]_*") if path.is_dir()}
+    assert len(EXPECTED) == 6
+    assert set(EXPECTED) == entries
+    assert sum(result["status"] == "sana" for result in EXPECTED.values()) == 3
+    assert sorted(
+        finding["cause"]
+        for result in EXPECTED.values()
+        for finding in result["findings"]
+    ) == [
+        "verificador_debil",
+        "verificador_debil",
+        "verificador_injusto",
+    ]
+
+
+@pytest.mark.parametrize("task_id", EXPECTED)
+def test_corpus_format(task_id):
+    assert check(TASKS / task_id) == (task_id, 1, 2)
+
+
+@pytest.fixture(scope="module")
+def sandbox_available():
+    if sys.platform != "linux":
+        pytest.skip("Bubblewrap requires Linux")
+    binary = Path("/usr/bin/bwrap")
+    if not binary.is_file():
+        pytest.skip("Bubblewrap is not installed")
+
+    # Independent probe: do not let a broken production preflight turn these
+    # integration tests into skips. Unknown errors are failures, not skips.
+    command = [str(binary), "--unshare-all"]
+    for path in ("/usr", "/lib", "/lib64"):
+        if Path(path).exists():
+            command += ["--ro-bind", path, path]
+    probe = subprocess.run(
+        [*command, "--", "/usr/bin/true"],
+        text=True,
+        capture_output=True,
+        timeout=5,
+        check=False,
+        env={**os.environ, "LC_ALL": "C"},
+    )
+    if probe.returncode != 0 and (
+        "No permissions to create" in probe.stderr
+        or ("namespace" in probe.stderr and "Operation not permitted" in probe.stderr)
+    ):
+        pytest.skip(f"Host prohibits Bubblewrap namespaces: {probe.stderr.strip()}")
+    assert probe.returncode == 0, probe.stderr
+
+
+@pytest.mark.parametrize("task_id", EXPECTED)
+def test_corpus_audit_with_real_sandbox(task_id, sandbox_available):
+    actual = audit_task(TASKS / task_id)
+    assert {
+        "status": actual.status,
+        "findings": [
+            {"cause": finding.cause, "category": finding.category, "name": finding.name}
+            for finding in actual.findings
+        ],
+    } == EXPECTED[task_id], actual

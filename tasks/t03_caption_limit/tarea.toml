@@ -1,0 +1,9 @@
+version = 1
+id = "t03_caption_limit"
+
+[paths]
+base = "base"
+referencia = "referencia"
+tests = "tests"
+mutantes = "mutantes"
+alternativas = "alternativas"
