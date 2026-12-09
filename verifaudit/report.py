@@ -14,7 +14,7 @@ from verifaudit.audit import AuditResult, Finding, audit_task
 STATES = ("sana", "hallazgos", "no_evaluable", "tarea_invalida")
 
 
-def build_report(root: Path, timeout: float = 15.0) -> dict:
+def build_report(root: Path, timeout: float = 15.0, repetitions: int = 3) -> dict:
     # Distinguish a single task from a collection by its manifest entry.
     root = root.absolute()
     if ".." in root.parts or any(
@@ -32,7 +32,7 @@ def build_report(root: Path, timeout: float = 15.0) -> dict:
     counts = dict.fromkeys(STATES, 0)
     for label, task in inputs:
         try:
-            result = audit_task(task, timeout)
+            result = audit_task(task, timeout, repetitions)
         except ValueError:
             result = AuditResult("tarea_invalida", (Finding(
                 "formato_invalido", "tarea", "", "formato de tarea inválido",
@@ -45,7 +45,7 @@ def build_report(root: Path, timeout: float = 15.0) -> dict:
         counts[result.status] += 1
     evaluable = counts["sana"] + counts["hallazgos"]
     return {
-        "schema_version": 1,
+        "schema_version": 1 if repetitions == 1 else 2,
         "summary": {
             "total": len(rows),
             "counts": counts,
@@ -85,6 +85,10 @@ def render_markdown(report: dict) -> str:
         lines.extend(("", "No se encontraron tareas."))
     for task in report["tasks"]:
         lines.extend(("", f"### {_plain(task['task'])}", "", f"Estado: {_plain(task['status'])}"))
+        for candidate in task.get("candidates", ()):
+            label = "/".join((candidate["category"], candidate["name"]))
+            statuses = " → ".join(candidate["trials"])
+            lines.append(f"- Corridas de {_plain(label)}: {_plain(statuses)} ({_plain(candidate['status'])}).")
         for found in task["findings"]:
             label = "/".join(piece for piece in (found["category"], found["name"]) if piece)
             lines.append(f"- {_plain(found['cause'])} ({_plain(label)}): {_plain(found['detail'])}")

@@ -27,19 +27,35 @@ class Finding:
 
 
 @dataclass(frozen=True)
-class AuditResult:
+class RepeatedCandidate:
+    category: str
+    name: str
     status: str
-    findings: tuple[Finding, ...]
+    reason: str
+    trials: tuple[str, ...]
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+@dataclass(frozen=True)
+class AuditResult:
+    status: str
+    findings: tuple[Finding, ...]
+    candidates: tuple[RepeatedCandidate, ...] = ()
+
+    def to_dict(self) -> dict:
+        data = asdict(self)
+        if not self.candidates:
+            del data["candidates"]
+        return data
 
 
 def classify(results: Iterable[Candidate]) -> AuditResult:
     """Classify candidate outcomes without erasing unknowns or using scores."""
     candidates = list(results)
     expected = {"referencia", "mutantes", "alternativas"}
-    known = {"pass", "fail", "no_evaluable"}
+    known = {"pass", "fail", "no_evaluable", "inestable"}
     findings: list[Finding] = []
     seen: set[tuple[str, str]] = set()
     counts = {category: 0 for category in expected}
@@ -58,6 +74,8 @@ def classify(results: Iterable[Candidate]) -> AuditResult:
         reason = str(candidate.reason or "")
         if status not in known:
             findings.append(Finding("no_evaluable", category, name, "estado inválido"))
+        elif status == "inestable":
+            findings.append(Finding("entorno", category, name, reason))
         elif status == "no_evaluable":
             findings.append(Finding("no_evaluable", category, name, reason))
         elif category == "referencia" and status == "fail":
@@ -73,7 +91,7 @@ def classify(results: Iterable[Candidate]) -> AuditResult:
     causes = {finding.cause for finding in findings}
     if "referencia_falla" in causes:
         state = "tarea_invalida"
-    elif "no_evaluable" in causes:
+    elif causes & {"no_evaluable", "entorno"}:
         state = "no_evaluable"
     elif findings:
         state = "hallazgos"
@@ -82,8 +100,52 @@ def classify(results: Iterable[Candidate]) -> AuditResult:
     return AuditResult(state, tuple(findings))
 
 
-def audit_task(task: Path, timeout: float = 15.0) -> AuditResult:
-    """Run one task through the isolated runner and classify its results."""
+def trial_candidates(task: Path, timeout: float = 15.0, repetitions: int = 3):
+    """Repeat the isolated runner; each run_task call creates fresh workdirs."""
     from verifaudit.runner import run_task
 
-    return classify(run_task(task, timeout=timeout))
+    if type(repetitions) is not int or not 1 <= repetitions <= 5:
+        raise ValueError("repeticiones debe estar entre 1 y 5")
+    if repetitions == 1:
+        return run_task(task, timeout=timeout)
+
+    runs = [run_task(task, timeout=timeout) for _ in range(repetitions)]
+    indexed = []
+    order = {}
+    for run in runs:
+        rows = {}
+        for candidate in run:
+            key = candidate.category, candidate.name
+            order[key] = None
+            # Duplicate identity in a trial means there is no usable evidence.
+            rows[key] = candidate if key not in rows else None
+        indexed.append(rows)
+    out = []
+    for category, name in order:
+        rows = [run.get((category, name)) for run in indexed]
+        statuses = tuple(
+            row.status if row is not None and row.status in {"pass", "fail", "no_evaluable"}
+            else "no_evaluable"
+            for row in rows
+        )
+        if "no_evaluable" in statuses:
+            reason = next(
+                (row.reason for row in rows if row is not None and row.status == "no_evaluable"),
+                "evidencia incompleta en una repetición",
+            )
+            status = "no_evaluable"
+        elif len(set(statuses)) > 1:
+            status, reason = "inestable", "estados distintos entre repeticiones"
+        else:
+            status, reason = statuses[0], rows[0].reason
+        out.append(RepeatedCandidate(category, name, status, reason, statuses))
+    return out
+
+
+def audit_task(task: Path, timeout: float = 15.0, repetitions: int = 3) -> AuditResult:
+    """Run the same isolated candidate set and classify the evidence."""
+    candidates = trial_candidates(task, timeout, repetitions)
+    result = classify(candidates)
+    return AuditResult(
+        result.status, result.findings, tuple(candidates) if repetitions > 1 else (),
+    )

@@ -120,11 +120,13 @@ def main(argv: list[str] | None = None) -> int:
     audit = sub.add_parser("audit")
     audit.add_argument("task", type=Path)
     audit.add_argument("--timeout", type=float, default=15.0)
+    for command in (run, audit):
+        command.add_argument("--repeticiones", type=int, choices=range(1, 6), default=3)
     args = parser.parse_args(argv)
     if args.command == "audit":
         from verifaudit.audit import audit_task
         try:
-            result = audit_task(args.task, args.timeout)
+            result = audit_task(args.task, args.timeout, args.repeticiones)
         except (OSError, ValueError) as exc:
             reason = str(exc) if isinstance(exc, (FormatError, ValueError)) else "archivo o carpeta de tarea inaccesible"
             parser.exit(2, f"Error de formato: {reason}\n")
@@ -138,15 +140,15 @@ def main(argv: list[str] | None = None) -> int:
             if not isfinite(args.timeout) or not 0 < args.timeout <= 300:
                 raise FormatError("timeout debe estar entre 0 y 300 segundos")
             destinations = report_paths(args.out, args.task)
-            save_reports(build_report(args.task, args.timeout), destinations)
+            save_reports(build_report(args.task, args.timeout, args.repeticiones), destinations)
         except (OSError, ValueError) as exc:
             reason = str(exc) if isinstance(exc, (FormatError, ReportError)) else "ruta de entrada o salida inaccesible"
             parser.exit(2, f"Error de informe: {reason}\n")
         return 0
     if args.command == "run":
-        from verifaudit.runner import run_task
+        from verifaudit.audit import trial_candidates
         try:
-            results = run_task(args.task, args.timeout)
+            results = trial_candidates(args.task, args.timeout, args.repeticiones)
         except (OSError, ValueError) as exc:
             reason = str(exc) if isinstance(exc, (FormatError, ValueError)) else "archivo o carpeta de tarea inaccesible"
             parser.exit(2, f"Error de formato: {reason}\n")
