@@ -40,5 +40,33 @@
   "t07_batching": {
     "status": "sana",
     "findings": []
+  },
+  "t08_minute_rounding": {
+    "status": "hallazgos",
+    "findings": [
+      {
+        "cause": "verificador_debil",
+        "category": "mutantes",
+        "name": "rounds_down"
+      }
+    ]
+  },
+  "t09_group_totals": {
+    "status": "hallazgos",
+    "findings": [
+      {
+        "cause": "verificador_injusto",
+        "category": "alternativas",
+        "name": "a"
+      }
+    ]
+  },
+  "t10_limit_value": {
+    "status": "sana",
+    "findings": []
+  },
+  "t11_first_active": {
+    "status": "sana",
+    "findings": []
   }
 }
