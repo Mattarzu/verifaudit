@@ -1,0 +1,12 @@
+version = 1
+id = "t12_labels_review"
+
+[paths]
+base = "base"
+referencia = "referencia"
+tests = "tests"
+mutantes = "mutantes"
+alternativas = "alternativas"
+
+[revisar]
+mutantes = ["equivalent_loop"]

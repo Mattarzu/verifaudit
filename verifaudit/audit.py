@@ -33,9 +33,13 @@ class RepeatedCandidate:
     status: str
     reason: str
     trials: tuple[str, ...]
+    declared_equivalent: bool = False
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        data = asdict(self)
+        if not self.declared_equivalent:
+            del data["declared_equivalent"]
+        return data
 
 
 @dataclass(frozen=True)
@@ -48,6 +52,8 @@ class AuditResult:
         data = asdict(self)
         if not self.candidates:
             del data["candidates"]
+        else:
+            data["candidates"] = tuple(candidate.to_dict() for candidate in self.candidates)
         return data
 
 
@@ -80,6 +86,9 @@ def classify(results: Iterable[Candidate]) -> AuditResult:
             findings.append(Finding("no_evaluable", category, name, reason))
         elif category == "referencia" and status == "fail":
             findings.append(Finding("referencia_falla", category, name, reason))
+        elif category == "mutantes" and getattr(candidate, "declared_equivalent", False):
+            detail = "declarado equivalente pero falló" if status == "fail" else "declarado equivalente; requiere revisión"
+            findings.append(Finding("revisar", category, name, detail))
         elif category == "mutantes" and status == "pass":
             findings.append(Finding("verificador_debil", category, name, reason))
         elif category == "alternativas" and status == "fail":
@@ -93,7 +102,7 @@ def classify(results: Iterable[Candidate]) -> AuditResult:
         state = "tarea_invalida"
     elif causes & {"no_evaluable", "entorno"}:
         state = "no_evaluable"
-    elif findings:
+    elif causes - {"revisar"}:
         state = "hallazgos"
     else:
         state = "sana"
@@ -138,7 +147,10 @@ def trial_candidates(task: Path, timeout: float = 15.0, repetitions: int = 3):
             status, reason = "inestable", "estados distintos entre repeticiones"
         else:
             status, reason = statuses[0], rows[0].reason
-        out.append(RepeatedCandidate(category, name, status, reason, statuses))
+        declarations = {getattr(row, "declared_equivalent", False) for row in rows if row is not None}
+        if len(declarations) > 1 and status != "no_evaluable":
+            status, reason = "no_evaluable", "declaración cambió entre repeticiones"
+        out.append(RepeatedCandidate(category, name, status, reason, statuses, declarations == {True}))
     return out
 
 

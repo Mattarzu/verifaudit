@@ -140,3 +140,23 @@ def test_real_benign_inconclusive_tests_do_not_become_fail_or_pass(
     (task / "tests" / "test_sample.py").write_text(test_source)
     result = runner.run_task(task)
     assert all(item.status == "no_evaluable" and item.reason == expected_reason for item in result)
+
+@pytest.mark.skipif(not runner._preflight(5), reason="Bubblewrap or pytest inside its sandbox is unavailable")
+def test_real_sandbox_hides_unmounted_synthetic_sibling(tmp_path):
+    import shutil
+
+    task = tmp_path / "task"
+    shutil.copytree(ROOT / "tasks" / "t01", task)
+    sibling = tmp_path / "outer-probe.txt"
+    sibling.write_text("synthetic fixture", encoding="utf-8")
+    assert sibling.is_file()
+    (task / "tests" / "test_sample.py").write_text(
+        "from pathlib import Path\n\n"
+        "def test_normal_sandbox_mounts_only_the_candidate_inputs():\n"
+        "    assert Path(__file__).is_file()\n"
+        f"    assert not Path({str(sibling)!r}).exists()\n",
+        encoding="utf-8",
+    )
+    result = runner.run_task(task)
+    assert len(result) == 4
+    assert all(item.status == "pass" and item.reason == "tests_passed" for item in result)

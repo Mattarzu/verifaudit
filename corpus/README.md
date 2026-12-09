@@ -19,6 +19,11 @@ it does not contain audit scores or runtime details. The initial example
 | `t10_limit_value` | Clamp an integer to the closed interval between ordered endpoints. | Healthy on these candidates: the missing lower clamp fails. |
 | `t11_first_active` | Return the first enabled label in input order, or `None`. | Healthy on these candidates: a last-match implementation fails. |
 
+The ten baseline tasks are supplemented by an eleventh,
+`t12_labels_review`, that covers an equivalent loop declared for review and
+a separate wrong variant that drops the last label. It stays healthy with a
+non-penalizing `revisar` finding.
+
 From the repository root:
 
 ```sh
