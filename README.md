@@ -43,3 +43,19 @@ if the environment cannot isolate the run. Planned reports distinguish
 `verificador_debil`, `verificador_injusto`, `revisar` and
 `no_evaluable`. Missing collection, skips, setup failures and timeouts are
 not evidence that a candidate passed or that a mutant was killed.
+
+## Running candidates (Linux)
+
+`python -m verifaudit run tasks/t01` emits one JSON line per candidate, with
+category, name, status and reason. `--timeout 15` controls the per-candidate
+limit in seconds (maximum 300). The runner copies each candidate to a distinct
+temporary work directory and invokes `/usr/bin/bwrap` with all namespaces
+unshared, an empty environment and a read-only test mount. If the sandbox is
+missing or cannot start, every result is `no_evaluable`. Collection or setup
+errors, skipped and absent tests, and timeouts are never classified as pass or
+as a killed mutant.
+
+This is a local tool for benign synthetic tasks. The tests and their candidates
+are not trusted-security certificates, nor an independent attestation against a
+deliberately hostile process. Never run production secrets or untrusted code
+without an independently reviewed execution environment.

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import stat
 import tomllib
@@ -112,7 +113,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check").add_argument("task", type=Path)
+    run = sub.add_parser("run")
+    run.add_argument("task", type=Path)
+    run.add_argument("--timeout", type=float, default=15.0)
     args = parser.parse_args(argv)
+    if args.command == "run":
+        from verifaudit.runner import run_task
+        try:
+            results = run_task(args.task, args.timeout)
+        except (OSError, ValueError) as exc:
+            reason = str(exc) if isinstance(exc, (FormatError, ValueError)) else "archivo o carpeta de tarea inaccesible"
+            parser.exit(2, f"Error de formato: {reason}\n")
+        for result in results:
+            print(json.dumps(result.to_dict(), ensure_ascii=False, sort_keys=True))
+        return 0
     try:
         task, mutants, alternatives = check(args.task)
     except (OSError, ValueError) as exc:

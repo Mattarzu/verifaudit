@@ -37,4 +37,4 @@ jobs:
           sudo --non-interactive -- /usr/bin/unshare --net -- \
             /usr/bin/setpriv --reuid "$uid" --regid "$gid" --clear-groups \
             --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs \
-            "$python_path" -m pytest -q
+            "$python_path" -m pytest -q -ra
