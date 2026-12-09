@@ -92,11 +92,15 @@ def _classify(exitcode: int, record: object) -> tuple[str, str]:
 def _preflight(timeout: float) -> bool:
     if not BWRAP.is_file():
         return False
+    # Namespace setup alone is insufficient: the exact interpreter used
+    # for candidates must be able to start pytest inside the same mounts.
     command = [str(BWRAP), "--unshare-all", "--die-with-parent", "--clearenv"]
-    for source in ("/usr", "/lib", "/lib64"):
+    for source in SYSTEM_MOUNTS:
         if Path(source).exists():
             command.extend(["--ro-bind", source, source])
-    command.extend(["--", "/usr/bin/true"])
+    command.extend(["--setenv", "HOME", "/nonexistent",
+                    "--setenv", "PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1",
+                    "--", PYTHON, "-m", "pytest", "--version"])
     try:
         check_run = subprocess.run(command, stdin=subprocess.DEVNULL,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
