@@ -17,15 +17,16 @@ EXPECTED = json.loads((ROOT / "corpus" / "esperado.json").read_text(encoding="ut
 
 
 def test_manifest_matches_corpus_layout():
-    entries = {path.name for path in [*TASKS.glob("t0[2-9]_*"), *TASKS.glob("t1[01]_*")] if path.is_dir()}
-    assert len(EXPECTED) == 10
+    entries = {path.name for path in [*TASKS.glob("t0[2-9]_*"), *TASKS.glob("t1[012]_*")] if path.is_dir()}
+    assert len(EXPECTED) == 11
     assert set(EXPECTED) == entries
-    assert sum(result["status"] == "sana" for result in EXPECTED.values()) == 5
+    assert sum(result["status"] == "sana" for result in EXPECTED.values()) == 6
     assert sorted(
         finding["cause"]
         for result in EXPECTED.values()
         for finding in result["findings"]
     ) == [
+        "revisar",
         "verificador_debil",
         "verificador_debil",
         "verificador_debil",
@@ -36,7 +37,8 @@ def test_manifest_matches_corpus_layout():
 
 @pytest.mark.parametrize("task_id", EXPECTED)
 def test_corpus_format(task_id):
-    assert check(TASKS / task_id) == (task_id, 1, 2)
+    expected_mutants = 2 if task_id == "t12_labels_review" else 1
+    assert check(TASKS / task_id) == (task_id, expected_mutants, 2)
 
 
 @pytest.fixture(scope="module")

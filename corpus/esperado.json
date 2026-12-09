@@ -68,5 +68,15 @@
   "t11_first_active": {
     "status": "sana",
     "findings": []
+  },
+  "t12_labels_review": {
+    "status": "sana",
+    "findings": [
+      {
+        "cause": "revisar",
+        "category": "mutantes",
+        "name": "equivalent_loop"
+      }
+    ]
   }
 }
