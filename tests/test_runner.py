@@ -59,6 +59,7 @@ def test_pytest_missing_inside_sandbox_fails_closed(tmp_path, monkeypatch):
         calls.append(argv)
         assert argv[-5:] == ["--", "/usr/bin/python3", "-m", "pytest", "--version"]
         assert "--unshare-all" in argv and "--clearenv" in argv
+        assert argv[argv.index("--dev") + 1] == "/dev"
         return subprocess.CompletedProcess(argv, returncode=1)
 
     monkeypatch.setattr(runner.subprocess, "run", failed_probe)
@@ -165,11 +166,15 @@ def test_runner_rejects_undeclared_mounts_before_any_process(tmp_path, monkeypat
     synthetic = tmp_path / "not-on-the-allowlist"
     synthetic.mkdir()
     monkeypatch.setattr(runner, "SYSTEM_MOUNTS", (*runner.SYSTEM_MOUNTS, str(synthetic)))
+    fake_binary = tmp_path / "bwrap"
+    fake_binary.touch()
+    monkeypatch.setattr(runner, "BWRAP", fake_binary)
 
     def spawn_would_violate_policy(*args, **kwargs):
         pytest.fail("candidate or preflight spawned despite disallowed mount")
 
     monkeypatch.setattr(runner.subprocess, "run", spawn_would_violate_policy)
+    assert runner._preflight(5) is False
     result = runner.run_task(ROOT / "tasks" / "t01")
 
     assert len(result) == 4

@@ -18,7 +18,10 @@ PYTHON = "/usr/bin/python3"
 DEFAULT_TIMEOUT = 15.0
 # System libraries only. No host home, source-task tree, environment, or network.
 SYSTEM_MOUNTS = ("/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc/ld.so.cache", "/etc/alternatives")
-_SYSTEM_MOUNT_ALLOWLIST = frozenset(SYSTEM_MOUNTS)
+# Keep the trust boundary independent of the caller's mount configuration.
+_SYSTEM_MOUNT_ALLOWLIST = (
+    "/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc/ld.so.cache", "/etc/alternatives",
+)
 PLUGIN = r'''
 import json
 from pathlib import Path
@@ -95,11 +98,11 @@ def _classify(exitcode: int, record: object) -> tuple[str, str]:
 
 
 def _preflight(timeout: float) -> bool:
-    if not BWRAP.is_file():
+    if SYSTEM_MOUNTS != _SYSTEM_MOUNT_ALLOWLIST or not BWRAP.is_file():
         return False
     # Namespace setup alone is insufficient: the exact interpreter used
     # for candidates must be able to start pytest inside the same mounts.
-    command = [str(BWRAP), "--unshare-all", "--die-with-parent", "--clearenv"]
+    command = [str(BWRAP), "--unshare-all", "--die-with-parent", "--clearenv", "--dev", "/dev"]
     for source in SYSTEM_MOUNTS:
         if Path(source).exists():
             command.extend(["--ro-bind", source, source])
@@ -128,7 +131,7 @@ def run_task(task: Path, timeout: float = DEFAULT_TIMEOUT) -> list[CandidateResu
     candidates = [("referencia", "referencia", root / "referencia")]
     for category in ("mutantes", "alternativas"):
         candidates.extend((category, path.name, path) for path in sorted((root / category).iterdir()))
-    if frozenset(SYSTEM_MOUNTS) != _SYSTEM_MOUNT_ALLOWLIST:
+    if SYSTEM_MOUNTS != _SYSTEM_MOUNT_ALLOWLIST:
         return [result(category, name, "no_evaluable", "sandbox_policy_invalid")
                 for category, name, _ in candidates]
     if not _preflight(timeout):

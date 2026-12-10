@@ -41,6 +41,22 @@ def test_corpus_format(task_id):
     assert check(TASKS / task_id) == (task_id, expected_mutants, 2)
 
 
+def _host_blocks_bwrap(stderr):
+    return (
+        "No permissions to create" in stderr
+        or ("namespace" in stderr and "Operation not permitted" in stderr)
+        or "bwrap: loopback: Failed to create NETLINK_ROUTE socket: Operation not permitted"
+        in stderr.splitlines()
+    )
+
+
+def test_corpus_probe_distinguishes_host_restriction_from_unknown_error():
+    assert _host_blocks_bwrap(
+        "bwrap: loopback: Failed to create NETLINK_ROUTE socket: Operation not permitted\n"
+    )
+    assert not _host_blocks_bwrap("bwrap: unexpected failure: Operation not permitted")
+
+
 @pytest.fixture(scope="module")
 def sandbox_available():
     if sys.platform != "linux":
@@ -51,7 +67,7 @@ def sandbox_available():
 
     # Independent probe: do not let a broken production preflight turn these
     # integration tests into skips. Unknown errors are failures, not skips.
-    command = [str(binary), "--unshare-all", "--die-with-parent", "--clearenv"]
+    command = [str(binary), "--unshare-all", "--die-with-parent", "--clearenv", "--dev", "/dev"]
     for path in ("/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc/ld.so.cache", "/etc/alternatives"):
         if Path(path).exists():
             command += ["--ro-bind", path, path]
@@ -63,10 +79,7 @@ def sandbox_available():
         check=False,
         env={**os.environ, "LC_ALL": "C"},
     )
-    if probe.returncode != 0 and (
-        "No permissions to create" in probe.stderr
-        or ("namespace" in probe.stderr and "Operation not permitted" in probe.stderr)
-    ):
+    if probe.returncode != 0 and _host_blocks_bwrap(probe.stderr):
         pytest.skip(f"Host prohibits Bubblewrap namespaces: {probe.stderr.strip()}")
     assert probe.returncode == 0, probe.stderr
     inner = subprocess.run(
