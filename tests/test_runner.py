@@ -10,6 +10,18 @@ from verifaudit import runner
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_system_mounts_exact_literal_without_path_patching():
+    # This catches source edits to SYSTEM_MOUNTS even if the sandbox is unavailable.
+    assert runner.SYSTEM_MOUNTS == (
+        "/usr", "/lib", "/lib64", "/bin", "/sbin",
+        "/etc/ld.so.cache", "/etc/alternatives",
+    )
+    assert runner._SYSTEM_MOUNT_ALLOWLIST == (
+        "/usr", "/lib", "/lib64", "/bin", "/sbin",
+        "/etc/ld.so.cache", "/etc/alternatives",
+    )
+
+
 def test_declared_mounts_and_sandbox_policy(tmp_path, monkeypatch):
     # Inspect the command only. Neither this test nor the fake paths are
     # ever executed/mounted.
