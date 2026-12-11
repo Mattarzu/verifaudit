@@ -17,10 +17,10 @@ EXPECTED = json.loads((ROOT / "corpus" / "esperado.json").read_text(encoding="ut
 
 
 def test_manifest_matches_corpus_layout():
-    entries = {path.name for path in TASKS.glob("t0[2-7]_*") if path.is_dir()}
-    assert len(EXPECTED) == 6
+    entries = {path.name for path in [*TASKS.glob("t0[2-9]_*"), *TASKS.glob("t1[01]_*")] if path.is_dir()}
+    assert len(EXPECTED) == 10
     assert set(EXPECTED) == entries
-    assert sum(result["status"] == "sana" for result in EXPECTED.values()) == 3
+    assert sum(result["status"] == "sana" for result in EXPECTED.values()) == 5
     assert sorted(
         finding["cause"]
         for result in EXPECTED.values()
@@ -28,6 +28,8 @@ def test_manifest_matches_corpus_layout():
     ) == [
         "verificador_debil",
         "verificador_debil",
+        "verificador_debil",
+        "verificador_injusto",
         "verificador_injusto",
     ]
 
