@@ -90,3 +90,15 @@ and remain visible in the findings and coverage. An empty denominator is
 `null` in JSON and **N/A** in Markdown (not zero). The report describes the
 supplied synthetic cases, not the verifier's performance on unseen tasks.
 The same inputs and evaluation results yield byte-identical reports.
+
+### Repeticiones y entorno
+
+`audit` y `run` repiten 3 veces por candidato por defecto; cada corrida
+usa un directorio temporal nuevo del runner aislado. `--repeticiones 1`
+conserva el formato anterior; el rango es de 1 a 5. Los informes agregados
+con repeticiones usan esquema 2 y muestran estados por candidato tanto en
+JSON como en Markdown. Si difieren entre pass y fail, el candidato es
+inestable (causa `entorno`) y la tarea queda no evaluable salvo que algún
+resultado estable ya pruebe que la referencia falla. Una corrida no
+evaluable impide usar ese candidato como evidencia sana. No hay garantías
+de ausencia de flakiness aunque las muestras coincidan.
