@@ -116,7 +116,19 @@ def main(argv: list[str] | None = None) -> int:
     run = sub.add_parser("run")
     run.add_argument("task", type=Path)
     run.add_argument("--timeout", type=float, default=15.0)
+    audit = sub.add_parser("audit")
+    audit.add_argument("task", type=Path)
+    audit.add_argument("--timeout", type=float, default=15.0)
     args = parser.parse_args(argv)
+    if args.command == "audit":
+        from verifaudit.audit import audit_task
+        try:
+            result = audit_task(args.task, args.timeout)
+        except (OSError, ValueError) as exc:
+            reason = str(exc) if isinstance(exc, (FormatError, ValueError)) else "archivo o carpeta de tarea inaccesible"
+            parser.exit(2, f"Error de formato: {reason}\n")
+        print(json.dumps(result.to_dict(), ensure_ascii=False, sort_keys=True))
+        return 0
     if args.command == "run":
         from verifaudit.runner import run_task
         try:
