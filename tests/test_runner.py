@@ -10,6 +10,18 @@ from verifaudit import runner
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_system_mounts_exact_literal_without_path_patching():
+    # This catches source edits to SYSTEM_MOUNTS even if the sandbox is unavailable.
+    assert runner.SYSTEM_MOUNTS == (
+        "/usr", "/lib", "/lib64", "/bin", "/sbin",
+        "/etc/ld.so.cache", "/etc/alternatives",
+    )
+    assert runner._SYSTEM_MOUNT_ALLOWLIST == (
+        "/usr", "/lib", "/lib64", "/bin", "/sbin",
+        "/etc/ld.so.cache", "/etc/alternatives",
+    )
+
+
 def test_declared_mounts_and_sandbox_policy(tmp_path, monkeypatch):
     # Inspect the command only. Neither this test nor the fake paths are
     # ever executed/mounted.
@@ -59,6 +71,7 @@ def test_pytest_missing_inside_sandbox_fails_closed(tmp_path, monkeypatch):
         calls.append(argv)
         assert argv[-5:] == ["--", "/usr/bin/python3", "-m", "pytest", "--version"]
         assert "--unshare-all" in argv and "--clearenv" in argv
+        assert argv[argv.index("--dev") + 1] == "/dev"
         return subprocess.CompletedProcess(argv, returncode=1)
 
     monkeypatch.setattr(runner.subprocess, "run", failed_probe)
@@ -141,15 +154,39 @@ def test_real_benign_inconclusive_tests_do_not_become_fail_or_pass(
     result = runner.run_task(task)
     assert all(item.status == "no_evaluable" and item.reason == expected_reason for item in result)
 
+@pytest.mark.skipif(not runner._preflight(5), reason="Bubblewrap or pytest inside its sandbox is unavailable")
+def test_real_sandbox_hides_unmounted_synthetic_sibling(tmp_path):
+    import shutil
+
+    task = tmp_path / "task"
+    shutil.copytree(ROOT / "tasks" / "t01", task)
+    sibling = tmp_path / "outer-probe.txt"
+    sibling.write_text("synthetic fixture", encoding="utf-8")
+    assert sibling.is_file()
+    (task / "tests" / "test_sample.py").write_text(
+        "from pathlib import Path\n\n"
+        "def test_normal_sandbox_mounts_only_the_candidate_inputs():\n"
+        "    assert Path(__file__).is_file()\n"
+        f"    assert not Path({str(sibling)!r}).exists()\n",
+        encoding="utf-8",
+    )
+    result = runner.run_task(task)
+    assert len(result) == 4
+    assert all(item.status == "pass" and item.reason == "tests_passed" for item in result)
+
 def test_runner_rejects_undeclared_mounts_before_any_process(tmp_path, monkeypatch):
     synthetic = tmp_path / "not-on-the-allowlist"
     synthetic.mkdir()
     monkeypatch.setattr(runner, "SYSTEM_MOUNTS", (*runner.SYSTEM_MOUNTS, str(synthetic)))
+    fake_binary = tmp_path / "bwrap"
+    fake_binary.touch()
+    monkeypatch.setattr(runner, "BWRAP", fake_binary)
 
     def spawn_would_violate_policy(*args, **kwargs):
         pytest.fail("candidate or preflight spawned despite disallowed mount")
 
     monkeypatch.setattr(runner.subprocess, "run", spawn_would_violate_policy)
+    assert runner._preflight(5) is False
     result = runner.run_task(ROOT / "tasks" / "t01")
 
     assert len(result) == 4

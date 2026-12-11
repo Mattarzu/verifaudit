@@ -102,3 +102,13 @@ inestable (causa `entorno`) y la tarea queda no evaluable salvo que algún
 resultado estable ya pruebe que la referencia falla. Una corrida no
 evaluable impide usar ese candidato como evidencia sana. No hay garantías
 de ausencia de flakiness aunque las muestras coincidan.
+
+### Mutantes equivalentes declarados
+
+El manifiesto puede añadir una tabla opcional `[revisar]` con
+`mutantes = ["nombre_de_variante"]`. Debe referenciar directorios realmente
+presentes en `mutantes/`, sin nombres duplicados. Los resultados evaluables
+de esas variantes se etiquetan `revisar`: si sobreviven no debilitan la nota,
+y si fallan muestran una inconsistencia que exige revisión. La declaración
+no prueba equivalencia y no convierte evidencia inestable o faltante en
+un resultado sano. Los demás mutantes se califican igual que antes.

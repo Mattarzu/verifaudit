@@ -11,14 +11,17 @@ import subprocess
 import stat
 import tempfile
 
-from verifaudit.__main__ import FormatError, check
+from verifaudit.__main__ import FormatError, check, equivalent_mutants, task_manifest
 
 BWRAP = Path("/usr/bin/bwrap")
 PYTHON = "/usr/bin/python3"
 DEFAULT_TIMEOUT = 15.0
 # System libraries only. No host home, source-task tree, environment, or network.
 SYSTEM_MOUNTS = ("/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc/ld.so.cache", "/etc/alternatives")
-_SYSTEM_MOUNT_ALLOWLIST = frozenset(SYSTEM_MOUNTS)
+# Keep the trust boundary independent of the caller's mount configuration.
+_SYSTEM_MOUNT_ALLOWLIST = (
+    "/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc/ld.so.cache", "/etc/alternatives",
+)
 PLUGIN = r'''
 import json
 from pathlib import Path
@@ -41,9 +44,13 @@ class CandidateResult:
     name: str
     status: str
     reason: str
+    declared_equivalent: bool = False
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        data = asdict(self)
+        if not self.declared_equivalent:
+            del data["declared_equivalent"]
+        return data
 
 
 def sandbox_args(work: Path, results: Path, plugin: Path, tests: Path) -> list[str]:
@@ -91,11 +98,11 @@ def _classify(exitcode: int, record: object) -> tuple[str, str]:
 
 
 def _preflight(timeout: float) -> bool:
-    if not BWRAP.is_file():
+    if SYSTEM_MOUNTS != _SYSTEM_MOUNT_ALLOWLIST or not BWRAP.is_file():
         return False
     # Namespace setup alone is insufficient: the exact interpreter used
     # for candidates must be able to start pytest inside the same mounts.
-    command = [str(BWRAP), "--unshare-all", "--die-with-parent", "--clearenv"]
+    command = [str(BWRAP), "--unshare-all", "--die-with-parent", "--clearenv", "--dev", "/dev"]
     for source in SYSTEM_MOUNTS:
         if Path(source).exists():
             command.extend(["--ro-bind", source, source])
@@ -116,14 +123,19 @@ def run_task(task: Path, timeout: float = DEFAULT_TIMEOUT) -> list[CandidateResu
         raise ValueError("timeout debe estar entre 0 y 300 segundos")
     check(task)
     root = task.absolute()
+    declared = equivalent_mutants(task_manifest(root), root / "mutantes")
+
+    def result(category: str, name: str, status: str, reason: str) -> CandidateResult:
+        return CandidateResult(category, name, status, reason, category == "mutantes" and name in declared)
+
     candidates = [("referencia", "referencia", root / "referencia")]
     for category in ("mutantes", "alternativas"):
         candidates.extend((category, path.name, path) for path in sorted((root / category).iterdir()))
-    if frozenset(SYSTEM_MOUNTS) != _SYSTEM_MOUNT_ALLOWLIST:
-        return [CandidateResult(category, name, "no_evaluable", "sandbox_policy_invalid")
+    if SYSTEM_MOUNTS != _SYSTEM_MOUNT_ALLOWLIST:
+        return [result(category, name, "no_evaluable", "sandbox_policy_invalid")
                 for category, name, _ in candidates]
     if not _preflight(timeout):
-        return [CandidateResult(category, name, "no_evaluable", "sandbox_unavailable")
+        return [result(category, name, "no_evaluable", "sandbox_unavailable")
                 for category, name, _ in candidates]
     out = []
     for category, name, candidate in candidates:
@@ -137,7 +149,7 @@ def run_task(task: Path, timeout: float = DEFAULT_TIMEOUT) -> list[CandidateResu
             test_mount = work / "tests"
             if test_mount.exists():
                 # Do not allow a candidate to replace the verifier directory.
-                out.append(CandidateResult(category, name, "no_evaluable", "reserved_test_path"))
+                out.append(result(category, name, "no_evaluable", "reserved_test_path"))
                 continue
             test_mount.mkdir()
             results.mkdir()
@@ -163,5 +175,5 @@ def run_task(task: Path, timeout: float = DEFAULT_TIMEOUT) -> list[CandidateResu
                 status, reason = "no_evaluable", "timeout"
             except OSError:
                 status, reason = "no_evaluable", "sandbox_error"
-        out.append(CandidateResult(category, name, status, reason))
+        out.append(result(category, name, status, reason))
     return out
