@@ -65,6 +65,7 @@ def classify(results: Iterable[Candidate]) -> AuditResult:
     findings: list[Finding] = []
     seen: set[tuple[str, str]] = set()
     counts = {category: 0 for category in expected}
+    negatives: set[tuple[str, str]] = set()
     for candidate in candidates:
         category, name, status = candidate.category, candidate.name, candidate.status
         # Treat absent, duplicate and malformed candidate identities as
@@ -73,11 +74,15 @@ def classify(results: Iterable[Candidate]) -> AuditResult:
             findings.append(Finding("no_evaluable", str(category), str(name), "identidad inválida"))
             continue
         if (category, name) in seen:
+            negatives.discard((category, name))
             findings.append(Finding("no_evaluable", category, name, "identidad duplicada"))
             continue
         seen.add((category, name))
         counts[category] += 1
         reason = str(candidate.reason or "")
+        equivalent = getattr(candidate, "declared_equivalent", False)
+        if category == "mutantes" and not equivalent and status in {"pass", "fail"}:
+            negatives.add((category, name))
         if status not in known:
             findings.append(Finding("no_evaluable", category, name, "estado inválido"))
         elif status == "inestable":
@@ -86,7 +91,7 @@ def classify(results: Iterable[Candidate]) -> AuditResult:
             findings.append(Finding("no_evaluable", category, name, reason))
         elif category == "referencia" and status == "fail":
             findings.append(Finding("referencia_falla", category, name, reason))
-        elif category == "mutantes" and getattr(candidate, "declared_equivalent", False):
+        elif category == "mutantes" and equivalent:
             detail = "declarado equivalente pero falló" if status == "fail" else "declarado equivalente; requiere revisión"
             findings.append(Finding("revisar", category, name, detail))
         elif category == "mutantes" and status == "pass":
@@ -96,6 +101,8 @@ def classify(results: Iterable[Candidate]) -> AuditResult:
     for category, required in (("referencia", 1), ("mutantes", 1), ("alternativas", 2)):
         if counts[category] < required or (category == "referencia" and counts[category] != 1):
             findings.append(Finding("no_evaluable", category, "", "conjunto de candidatos incompleto o ambiguo"))
+    if counts["mutantes"] and not negatives:
+        findings.append(Finding("no_evaluable", "mutantes", "", "sin controles negativos evaluables"))
     findings.sort(key=lambda item: (item.cause, item.category, item.name, item.detail))
     causes = {finding.cause for finding in findings}
     if "referencia_falla" in causes:

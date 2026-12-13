@@ -89,3 +89,88 @@ def test_check_manifest_invalid_utf8_returns_explained_rc2(tmp_path):
     assert result.returncode == 2
     assert result.stdout == ""
     assert result.stderr == "Error de formato: tarea.toml no está en UTF-8\n"
+
+
+def _classified_rows(mutants, *, reference="pass", alternative="pass"):
+    row = runner.CandidateResult
+    return [
+        row("referencia", "ref", reference, ""),
+        *mutants,
+        row("alternativas", "a", alternative, ""),
+        row("alternativas", "b", "pass", ""),
+    ]
+
+
+@pytest.mark.parametrize(
+    "negative_status, reference, alternative, expected, other",
+    [
+        ("absent", "pass", "pass", "no_evaluable", {"revisar"}),
+        ("fail", "pass", "pass", "sana", {"revisar"}),
+        ("pass", "pass", "pass", "hallazgos", {"revisar", "verificador_debil"}),
+        ("no_evaluable", "pass", "pass", "no_evaluable", {"revisar"}),
+        ("inestable", "pass", "pass", "no_evaluable", {"revisar", "entorno"}),
+        ("absent", "pass", "fail", "no_evaluable", {"revisar", "verificador_injusto"}),
+        ("absent", "fail", "pass", "tarea_invalida", {"revisar", "referencia_falla"}),
+        ("invalid", "pass", "pass", "no_evaluable", {"revisar"}),
+    ],
+)
+def test_control_requirement_preserves_findings(negative_status, reference, alternative, expected, other):
+    from verifaudit.audit import classify
+
+    row = runner.CandidateResult
+    mutants = [row("mutantes", "equivalent", "fail", "", True)]
+    if negative_status != "absent":
+        mutants.append(row("mutantes", "negative", negative_status, "fixture"))
+    result = classify(_classified_rows(mutants, reference=reference, alternative=alternative))
+    assert result.status == expected
+    details = {(item.cause, item.detail) for item in result.findings}
+    assert ("revisar", "declarado equivalente pero falló") in details
+    without_control = negative_status not in {"pass", "fail"}
+    assert (("no_evaluable", "sin controles negativos evaluables") in details) is without_control
+    assert {item.cause for item in result.findings} == other | (
+        {"no_evaluable"} if negative_status not in {"pass", "fail"} else set()
+    )
+
+
+def test_no_controls_keeps_missing_group_and_duplicate_is_not_unique():
+    from verifaudit.audit import classify
+
+    absent = classify(_classified_rows([]))
+    only, = absent.findings
+    assert (absent.status, only.category, only.detail) == (
+        "no_evaluable", "mutantes", "conjunto de candidatos incompleto o ambiguo"
+    )
+    repeated = runner.CandidateResult("mutantes", "same", "fail", "fixture")
+    duplicate = classify(_classified_rows([repeated, repeated]))
+    assert duplicate.status == "no_evaluable"
+    assert {item.detail for item in duplicate.findings} == {
+        "identidad duplicada", "sin controles negativos evaluables"
+    }
+
+
+@pytest.mark.parametrize("repetitions", [1, 3])
+@pytest.mark.parametrize("mixed", [False, True])
+def test_equivalents_without_control_preserve_coverage_and_na(monkeypatch, tmp_path, repetitions, mixed):
+    root = tmp_path / "tasks"
+    names = ("equivalents", "healthy", "weak") if mixed else ("equivalents",)
+    for name in names:
+        (root / name).mkdir(parents=True)
+    row = runner.CandidateResult
+
+    def run(task, timeout):
+        if task.name == "equivalents":
+            mutants = [row("mutantes", "review", "pass", "", True)]
+        else:
+            status = "fail" if task.name == "healthy" else "pass"
+            mutants = [row("mutantes", "negative", status, "fixture")]
+        return _classified_rows(mutants)
+
+    monkeypatch.setattr(runner, "run_task", run)
+    first = build_report(root, repetitions=repetitions)
+    assert first == build_report(root, repetitions=repetitions)
+    assert first["summary"]["score"] == (50 if mixed else None)
+    assert first["summary"]["evaluable"] == (2 if mixed else 0)
+    excluded = first["tasks"][0]
+    assert excluded["task"] == "equivalents" and excluded["status"] == "no_evaluable"
+    assert {f["cause"] for f in excluded["findings"]} == {"revisar", "no_evaluable"}
+    assert ("Nota: **50/100**" if mixed else "Nota: **N/A**") in render_markdown(first)

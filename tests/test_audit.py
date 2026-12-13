@@ -152,7 +152,7 @@ def test_disagreement_is_an_environment_finding(monkeypatch, tmp_path):
     monkeypatch.setattr("verifaudit.runner.run_task", lambda *a, **k: next(rows))
     outcome = audit_task(tmp_path)
     assert outcome.status == "no_evaluable"
-    assert [(f.cause, f.name) for f in outcome.findings] == [("entorno", "bad")]
+    assert [(f.cause, f.name) for f in outcome.findings] == [("entorno", "bad"), ("no_evaluable", "")]
     mutant = next(r for r in outcome.candidates if r.name == "bad")
     assert mutant.status == "inestable"
     assert mutant.trials == ("fail", "pass", "fail")
@@ -164,7 +164,7 @@ def test_any_no_evaluable_prevents_pass_even_with_disagreement(monkeypatch, tmp_
     monkeypatch.setattr("verifaudit.runner.run_task", lambda *a, **k: next(rows))
     outcome = audit_task(tmp_path)
     assert outcome.status == "no_evaluable"
-    assert [(f.cause, f.name) for f in outcome.findings] == [("no_evaluable", "bad")]
+    assert [(f.cause, f.name) for f in outcome.findings] == [("no_evaluable", ""), ("no_evaluable", "bad")]
     mutant = next(r for r in outcome.candidates if r.name == "bad")
     assert mutant.trials == ("fail", "pass", "no_evaluable")
 
