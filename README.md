@@ -1,20 +1,29 @@
 # VerifAudit
 
-VerifAudit is an offline, Python 3.11+ tool for reviewing pytest verifiers.
-The intended audit uses known-wrong variants that must fail and independently
-written correct alternatives that must pass. This draft implements **format
-validation only**. It does not run candidates or score verifiers.
+VerifAudit is an offline Python 3.11+ tool for auditing pytest verifiers on
+trusted synthetic tasks. Known-wrong candidates should fail; independently
+written correct alternatives should pass. A passing reference alone does not
+establish verifier quality.
 
-```sh
+~~~sh
 python -m verifaudit check tasks/t01
-```
+python -m verifaudit run tasks/t01
+python -m verifaudit audit tasks/t01
+python -m verifaudit run tasks/ --out /path/to/existing/output/report.json
+~~~
 
-Exit 0 means the task format is valid, not that its solutions or verifier passed.
-Exit 2 means invalid or unavailable input. No network, Docker, model calls or
-Python dependencies are needed for this command. The development tests use
-pytest: `python -m pip install pytest==9.2.0` and `python -m pytest -q`.
-GitHub Actions runs the test suite on Python 3.11 and 3.15 without
-configured secrets, deployments or self-hosted runners.
+- `check` validates the task layout without running candidate code. Exit 0
+  means format valid; exit 2 means invalid or unavailable input.
+- `run` prints one JSON line per candidate. `audit` prints a JSON verdict and
+  findings. Inspect the verdict: exit 0 means the report was emitted, not that
+  the verifier was healthy.
+- `run --out` writes JSON and Markdown reports outside the input tree. Use an
+  existing output directory and unused output names to preserve older reports.
+
+Format validation has no third-party dependencies. Candidate execution uses a
+local Linux sandbox, not a model, Docker or a remote runner. See requirements
+below. Development: install `pytest==9.2.0` in the test environment; run
+`python -m pytest -q`. GitHub Actions is configured for Python 3.11 and 3.15.
 
 ## Task layout
 
@@ -38,11 +47,9 @@ independent. Use trusted synthetic tasks and do not modify them during a check.
 [Aethens](https://github.com/beastrog/aethens) already audits false accepts
 and false rejects. Its standard workflow uses Docker and it also documents
 a local mode. VerifAudit requires correct alternatives in the task format.
-The planned Linux runner uses bwrap without Docker and returns `no_evaluable`
-if the environment cannot isolate the run. Planned reports distinguish
-`verificador_debil`, `verificador_injusto`, `revisar` and
-`no_evaluable`. Missing collection, skips, setup failures and timeouts are
-not evidence that a candidate passed or that a mutant was killed.
+VerifAudit ships a Linux Bubblewrap runner and reports `no_evaluable` when
+there is insufficient evidence. It distinguishes weak or unfair verifiers
+from invalid tasks and declared equivalents requiring review.
 
 ## Running candidates (Linux)
 
@@ -54,6 +61,10 @@ unshared, an empty environment and a read-only test mount. If the sandbox is
 missing or cannot start, every result is `no_evaluable`. Collection or setup
 errors, skipped and absent tests, and timeouts are never classified as pass or
 as a killed mutant.
+
+Candidate execution needs working `/usr/bin/bwrap` and pytest available to the
+sandbox's system Python. A passing pure unit suite with sandbox tests skipped
+does not validate isolation.
 
 This is a local tool for benign synthetic tasks. The tests and their candidates
 are not trusted-security certificates, nor an independent attestation against a
@@ -86,7 +97,12 @@ command still prints one JSON line per candidate.
 The score is the percentage of healthy verifiers among fully evaluable
 tasks, rounded down to a whole number. A valid task with findings counts
 against the score; invalid or incompletely evaluated tasks are excluded
-and remain visible in the findings and coverage. An empty denominator is
+and remain visible in the findings and coverage. Starting with the RQ-0089
+revision, a task cannot enter that denominator without at least one stable,
+non-equivalent negative control. An accepted negative control counts as
+evaluable and indicates a weak verifier. A declared equivalent still appears
+in the findings but does not satisfy the requirement, whether it passes or
+fails. Re-run older reports with the same revision before comparing scores. An empty denominator is
 `null` in JSON and **N/A** in Markdown (not zero). The report describes the
 supplied synthetic cases, not the verifier's performance on unseen tasks.
 The same inputs and evaluation results yield byte-identical reports.
