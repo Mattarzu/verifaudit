@@ -1,0 +1,1 @@
+{"schema_version": 2, "summary": {"counts": {"hallazgos": 0, "no_evaluable": 0, "sana": 3, "tarea_invalida": 0}, "evaluable": 3, "score": 100, "total": 3}, "tasks": [{"findings": [], "status": "sana", "task": "A"}, {"findings": [], "status": "sana", "task": "B"}, {"findings": [], "status": "sana", "task": "C"}]}
