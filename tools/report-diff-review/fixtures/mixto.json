@@ -1,0 +1,13 @@
+{
+  "schema": "verifaudit-report-diff-result/v1",
+  "verdict": "REGRESSION",
+  "reason": "task_regressed",
+  "regressions": [
+    {"task": "A [sí](inactivo) <literal> \u0060marca\u0060", "code": "state_deteriorated"},
+    {"task": "A [sí](inactivo) <literal> \u0060marca\u0060", "code": "new_risk", "cause": "verificador_debil", "category": "mutantes", "name": "M1"},
+    {"task": "A [sí](inactivo) <literal> \u0060marca\u0060", "code": "new_risk", "cause": "verificador_debil", "category": "mutantes", "name": "M2"}
+  ],
+  "coverage_gaps": [
+    {"task": "B", "code": "not_comparable_task", "baseline": "no_evaluable", "head": "sana"}
+  ]
+}
