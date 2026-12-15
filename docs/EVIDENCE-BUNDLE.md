@@ -36,3 +36,16 @@ canónico: 0 `PASS` (sin hallazgos **en el fixture y alcance declarado**), 1 `FA
   ventana, digest e IDs de reglas. Datos del fixture, no telemetría.
 - Usar sólo artefactos sintéticos saneados, sin información de hosts. La lectura
   no sigue enlaces dentro del árbol elegido ni vuelve a abrir bytes ya verificados.
+
+## Vista Markdown opcional
+
+Tanto `assemble` como `verify` aceptan `--formato md`. Por ejemplo, después de ensamblar el control:
+
+```sh
+python -m verifaudit.evidence_bundle verify --bundle /tmp/fixture-bundle \
+  --policy fixtures/evidence_bundle/policy.json \
+  --expect-manifest "$(cat fixtures/evidence_bundle/expected-manifest.sha256)" \
+  --formato md
+```
+
+Esta vista muestra el estado, resumen o huella del manifiesto, y separa hallazgos de brechas. `ASSEMBLED` solo confirma que se armó el bundle, no que se verificó. `--formato json` y la opción omitida producen el mismo JSON; `INVALID` conserva su salida JSON aunque se pida Markdown. Los códigos de salida no cambian.
