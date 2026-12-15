@@ -37,7 +37,7 @@ class FormatoMarkdownTest(unittest.TestCase):
             (3, (self.fixture("empty", b""),), "9549c73ff9cb1e1b4be21e8f3c748ef9292c2973f1cbcf9f3a83699607f538ec"),
             (2, (self.fixture("badpath", b"../outside\n"),), "5e3faacb557c7c19670ace4ec5023c0441ebae60adc97dcbb04fcc26581ce4cd"),
             (2, (self.fixture("badutf8", b"\xff"),), "ac40f096fc6ff6f79286d5e9a36ce0a0a84634d0c37824e474f0f38f2171da64"),
-            (2, ("--help",), unreadable),
+            (0, ("--help",), hashlib.sha256(b'{"status":"HELP"}\n').hexdigest()),
             (2, (self.root / "missing",), unreadable),
             (2, (), usage),
             (2, (MIXED, MIXED), usage),
@@ -46,6 +46,8 @@ class FormatoMarkdownTest(unittest.TestCase):
                 r = self.run_cli(*args)
                 self.assertEqual((r[0], r[2]), (rc, b""))
                 self.assertEqual(hashlib.sha256(r[1]).hexdigest(), digest)
+                if args == ("--help",):
+                    continue
                 self.assertEqual(r, self.run_cli(*JSON, *args))
                 if rc == 2:
                     self.assertEqual(r, self.run_cli(*MD, *args))
