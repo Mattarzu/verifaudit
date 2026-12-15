@@ -28,3 +28,5 @@ Para contrastar el formato con el productor, generar un resultado local:
 El productor y el renderer devuelven 1 en este caso; es el veredicto de la
 fixture, no un error de ejecución. Revisar independientemente las regresiones y
 las brechas aunque el veredicto global ya indique una regresión.
+
+Usá `--con-conteo-por-tarea` para agregar el conteo de regresiones y brechas de cobertura por tarea.

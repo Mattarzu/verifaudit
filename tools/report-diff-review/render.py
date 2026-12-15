@@ -1,6 +1,7 @@
 """Render a frozen VerifAudit report-diff result without verifying its evidence."""
 
 import argparse
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -145,7 +146,22 @@ def row_key(row):
     return (row["task"], row["code"], tuple(sorted(row.items())))
 
 
-def render(data):
+def render_task_counts(data):
+    regressions = Counter(row["task"] for row in data["regressions"])
+    gaps = Counter(row["task"] for row in data["coverage_gaps"])
+    tasks = sorted(regressions.keys() | gaps.keys())
+    lines = ["## Conteo por tarea", ""]
+    if not tasks:
+        return lines + ["Sin tareas con regresiones ni brechas"]
+    lines += ["| Tarea | Regresiones | Brechas de cobertura |", "| --- | ---: | ---: |"]
+    for task in tasks:
+        # Encode punctuation and whitespace as text, not table or link syntax.
+        label = "".join(c if c.isalnum() else f"&#{ord(c)};" for c in task)
+        lines.append(f"| {label} | {regressions[task]} | {gaps[task]} |")
+    return lines
+
+
+def render(data, *, con_conteo_por_tarea=False):
     verdict = data["verdict"]
     lines = [
         "# Ficha de revisión de diff", "",
@@ -162,12 +178,16 @@ def render(data):
             lines.append("    " + json.dumps(row, ensure_ascii=True, sort_keys=True))
         if rows:
             lines.append("")
+    if con_conteo_por_tarea:
+        lines += render_task_counts(data)
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("result", metavar="RESULTADO.json")
+    parser.add_argument("--con-conteo-por-tarea", action="store_true",
+                        help="agrega una tabla de regresiones y brechas por tarea")
     args = parser.parse_args(argv)
     try:
         data = json.loads(read_result(args.result).decode("utf-8"), object_pairs_hook=unique_object,
@@ -180,7 +200,7 @@ def main(argv=None):
         print("invalid_result", file=sys.stderr)
         return 2
     # Write UTF-8 and LF independently of the invoking locale.
-    sys.stdout.buffer.write(render(report).encode("utf-8"))
+    sys.stdout.buffer.write(render(report, con_conteo_por_tarea=args.con_conteo_por_tarea).encode("utf-8"))
     return CODES[report["verdict"]]
 
 
