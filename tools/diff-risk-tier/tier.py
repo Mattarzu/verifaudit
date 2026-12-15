@@ -113,16 +113,68 @@ def report(items):
                 "counts": counts, "paths": rows}
 
 
+def cli_args(args):
+    formato = None
+    operands = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--formato":
+            if formato is not None or i + 1 == len(args) or args[i + 1] not in ("json", "md"):
+                raise Invalid("usage")
+            formato = args[i + 1]
+            i += 2
+        else:
+            if arg.startswith("--") and arg != "--help":
+                raise Invalid("usage")
+            operands.append(arg)
+            i += 1
+    if len(operands) != 1:
+        raise Invalid("usage")
+    return operands[0], formato or "json"
+
+
+def markdown_path(path):
+    # Use visible Unicode escapes inside the code span, not Markdown/HTML escapes.
+    label = "".join(
+        c if c.isprintable() and c not in "|`<>&" and not (c.isspace() and i in (0, len(path) - 1))
+        else f"\\u{{{ord(c):04X}}}"
+        for i, c in enumerate(path)
+    )
+    return f"`{label}`"
+
+
+def markdown(result):
+    tier = "null" if result["tier"] is None else result["tier"]
+    lines = [
+        "# Nivel de revisión sugerido por rutas (datos sintéticos)", "",
+        f"Estado: {result['status']}", f"Nivel global: {tier}", "",
+        *(f"- {name}: {result['counts'][name]}" for name in TIERS), "",
+    ]
+    if result["paths"]:
+        lines.extend(("| ruta | nivel | regla |", "| --- | --- | --- |"))
+        lines.extend(
+            f"| {markdown_path(row['path'])} | {row['tier']} | {row['rule']} |"
+            for row in result["paths"]
+        )
+    else:
+        lines.append("Sin rutas")
+    return "\n".join(lines)
+
+
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    formato = "json"
     try:
-        if len(args) != 1:
-            raise Invalid("usage")
-        rc, result = report(paths(read_file(args[0])))
+        path, formato = cli_args(args)
+        rc, result = report(paths(read_file(path)))
     except Invalid as exc:
         rc, result = 2, {"status": "INVALID", "reason": str(exc), "tier": None,
                          "counts": None, "paths": []}
-    print(json.dumps(result, sort_keys=True, separators=(",", ":"), ensure_ascii=True))
+    if formato == "md" and rc != 2:
+        print(markdown(result))
+    else:
+        print(json.dumps(result, sort_keys=True, separators=(",", ":"), ensure_ascii=True))
     return rc
 
 
