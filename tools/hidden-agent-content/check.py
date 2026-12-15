@@ -302,9 +302,44 @@ def read_text(path: Path) -> str:
         raise InvalidInput("invalid_utf8") from None
 
 
+def _markdown_label(value):
+    # Preserve the rendered label without allowing inline Markdown or HTML.
+    return "".join(
+        character if character.isascii() and (character.isalnum() or character == " ")
+        else f"&#{ord(character)};"
+        for character in str(value)
+    )
+
+
+def render_markdown(result):
+    counts = result["counts"]
+    lines = [
+        "# Señales de texto dirigido a agentes en regiones ocultas (datos sintéticos)",
+        "",
+        f"- Estado: {result['status']}",
+        f"- Cobertura: {result['coverage']}",
+        f"- Regiones revisadas: {counts['regions_checked']}",
+        f"- Hallazgos: {counts['findings']}",
+        "",
+    ]
+    if result["findings"]:
+        lines.extend([
+            "| Código | Línea inicial | Línea final | Pista |",
+            "| --- | --- | --- | --- |",
+        ])
+        for item in result["findings"]:
+            cells = (item["code"], item["start_line"], item["end_line"], item["hint"])
+            lines.append("| " + " | ".join(map(_markdown_label, cells)) + " |")
+    else:
+        lines.append("Sin hallazgos")
+    lines.extend(["", "NO_SIGNAL no significa «seguro»."])
+    return "\n".join(lines)
+
+
 def main(argv=None):
     parser = Parser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--format", choices=("html", "md"), required=True)
+    parser.add_argument("--salida", choices=("json", "md"), default="json")
     parser.add_argument("file", type=Path)
     try:
         args = parser.parse_args(argv)
@@ -318,9 +353,12 @@ def main(argv=None):
             "counts": {"regions_checked": 0, "findings": 0},
             "findings": [],
         }
-    print(
-        json.dumps({"schema": SCHEMA, **result}, sort_keys=True, separators=(",", ":"))
-    )
+    if result["status"] != "INVALID" and args.salida == "md":
+        print(render_markdown(result))
+    else:
+        print(
+            json.dumps({"schema": SCHEMA, **result}, sort_keys=True, separators=(",", ":"))
+        )
     return EXIT[result["status"]]
 
 

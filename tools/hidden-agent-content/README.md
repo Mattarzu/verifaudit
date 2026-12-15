@@ -1,5 +1,7 @@
 # Señales estáticas de texto dirigido a agentes en regiones ocultas
 
+Usá --salida md para mostrar una tabla legible de señales; JSON sigue siendo el valor por defecto y los errores INVALID siempre salen como JSON.
+
 ```sh
 python tools/hidden-agent-content/check.py --format html archivo.html
 python tools/hidden-agent-content/check.py --format md archivo.md
