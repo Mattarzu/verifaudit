@@ -1,0 +1,23 @@
+{
+  "schema": "harness-token-review-input/v1",
+  "source": "opencode",
+  "source_profile": "opencode-message-usage/v1",
+  "coverage": "complete",
+  "records": [
+    {
+      "id": "m1",
+      "ordinal": 1,
+      "usage_call_id": "c1",
+      "usage": {
+        "input": 70, "output": 20, "reasoning": 8,
+        "cache": {"read": 30, "write": 0},
+        "cache_semantics": "fresh-disjoint-complete"
+      },
+      "attribution": {
+        "call_id": "c1", "measurement_profile": "synthetic-request-partition/v1",
+        "input_total": 100, "system": 30, "tools": 10,
+        "history": 50, "input_new": 10, "output": 20
+      }
+    }
+  ]
+}
