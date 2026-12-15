@@ -1,0 +1,4 @@
+src/app.py
+docs/guia.md
+tests/test_auth.py
+.github/workflows/ci.yml
