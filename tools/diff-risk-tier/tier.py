@@ -164,6 +164,9 @@ def markdown(result):
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    if len(args) == 1 and args[0] in ("--help", "-h"):
+        print('{"status":"HELP"}')
+        return 0
     formato = "json"
     try:
         path, formato = cli_args(args)

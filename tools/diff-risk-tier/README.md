@@ -25,3 +25,5 @@ No mira el contenido del diff, no certifica seguridad ni decide aprobación.
 Pruebas offline: `python -m unittest discover -s tools/diff-risk-tier -p 'test_*.py' -v`.
 
 Agregá `--formato md` antes o después del archivo para ver una tabla Markdown; el formato predeterminado e INVALID siguen en JSON y no se puede repetir la opción.
+
+Usá `--help` o `-h` como único argumento para obtener `{"status":"HELP"}` en JSON, con código 0.
