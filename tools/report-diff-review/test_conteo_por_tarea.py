@@ -68,3 +68,17 @@ class ConteoPorTareaTest(unittest.TestCase):
             result = self.run_cli(path, FLAG)
         self.assertEqual(result.returncode, 1)
         self.assertIn("| x&#32;&#124;&#32;Q | 3 | 1 |", result.stdout.decode())
+
+    def test_permuted_regressions_render_same_bytes(self):
+        doc = json.loads(FIXTURE.read_bytes())
+        self.assertGreater(len(doc["regressions"]), 1)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "report.json"
+            path.write_text(json.dumps(doc), encoding="utf-8")
+            original = self.run_cli(path, FLAG)
+            doc["regressions"].reverse()
+            path.write_text(json.dumps(doc), encoding="utf-8")
+            permuted = self.run_cli(path, FLAG)
+        self.assertEqual((original.returncode, original.stderr), (1, b""))
+        self.assertEqual((permuted.returncode, permuted.stderr), (1, b""))
+        self.assertEqual(permuted.stdout, original.stdout)
