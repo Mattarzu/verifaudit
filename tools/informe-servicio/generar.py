@@ -89,7 +89,26 @@ def findings_text(findings):
                      ) or "Sin hallazgos informados"
 
 
-def render(data):
+def findings_summary(rows):
+    categories, causes = Counter(), Counter()
+    for row in rows:
+        for finding in row["findings"]:
+            categories[finding["category"]] += 1
+            causes[finding["cause"]] += 1
+
+    lines = ["", "## Resumen de hallazgos", ""]
+    if not categories:
+        return lines + ["Sin hallazgos informados"]
+    for label, counts in (("Categoría", categories), ("Causa", causes)):
+        if label == "Causa":
+            lines.append("")
+        lines.extend([f"| {label} | Cantidad |", "| --- | ---: |"])
+        for name, count in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0])):
+            lines.append(f"| {literal(name) or '(sin dato)'} | {count} |")
+    return lines
+
+
+def render(data, *, con_resumen_hallazgos=False):
     rows, counts, evaluable, score = validate(data)
     score_label = "N/A" if score is None else f"{score}/100"
     lines = ["# Informe de servicio VerifAudit", "", "**Muestra**", "", "## Resumen", "",
@@ -105,6 +124,8 @@ def render(data):
         lines += ["", "## Qué no se pudo evaluar", ""]
         lines.extend(f'- {literal(r["task"])}: {findings_text(r["findings"])}'
                      for r in rows if r["status"] == "no_evaluable")
+    if con_resumen_hallazgos:
+        lines.extend(findings_summary(rows))
     lines += ["", "## Limitaciones", "", "- Describe solo los casos suministrados.",
               "- No mide el desempeño sobre tareas no vistas.", "- No es una certificación.",
               "- Un resultado no evaluable nunca cuenta como aprobado.", "",
@@ -115,9 +136,13 @@ def render(data):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Genera una muestra Markdown de VerifAudit.")
     parser.add_argument("informe_json")
+    parser.add_argument("--con-resumen-hallazgos", action="store_true",
+                        help="agrega conteos por categoría y por causa")
     args = parser.parse_args(argv)
     try:
-        output = render(read_input(args.informe_json)).encode("utf-8")
+        output = render(
+            read_input(args.informe_json), con_resumen_hallazgos=args.con_resumen_hallazgos,
+        ).encode("utf-8")
     except (OSError, ValueError, RecursionError):
         print(ERROR, file=sys.stderr)
         return 2
