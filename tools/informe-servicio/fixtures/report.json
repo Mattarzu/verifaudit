@@ -1,0 +1,195 @@
+{
+  "schema_version": 2,
+  "summary": {
+    "counts": {
+      "hallazgos": 1,
+      "no_evaluable": 1,
+      "sana": 1,
+      "tarea_invalida": 1
+    },
+    "evaluable": 2,
+    "score": 50,
+    "total": 4
+  },
+  "tasks": [
+    {
+      "findings": [
+        {
+          "category": "tarea",
+          "cause": "formato_invalido",
+          "detail": "formato de tarea inválido",
+          "name": ""
+        }
+      ],
+      "status": "tarea_invalida",
+      "task": "a_invalida"
+    },
+    {
+      "candidates": [
+        {
+          "category": "referencia",
+          "name": "referencia",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        },
+        {
+          "category": "mutantes",
+          "name": "otro",
+          "reason": "test_assertion",
+          "status": "fail",
+          "trials": [
+            "fail",
+            "fail",
+            "fail"
+          ]
+        },
+        {
+          "category": "alternativas",
+          "name": "a",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        },
+        {
+          "category": "alternativas",
+          "name": "b",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        }
+      ],
+      "findings": [],
+      "status": "sana",
+      "task": "b_sana"
+    },
+    {
+      "candidates": [
+        {
+          "category": "referencia",
+          "name": "referencia",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        },
+        {
+          "category": "mutantes",
+          "name": "otro",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        },
+        {
+          "category": "alternativas",
+          "name": "a",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        },
+        {
+          "category": "alternativas",
+          "name": "b",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "category": "mutantes",
+          "cause": "verificador_debil",
+          "detail": "tests_passed",
+          "name": "otro"
+        }
+      ],
+      "status": "hallazgos",
+      "task": "c_debil"
+    },
+    {
+      "candidates": [
+        {
+          "category": "referencia",
+          "name": "referencia",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        },
+        {
+          "category": "mutantes",
+          "name": "otro",
+          "reason": "test_assertion",
+          "status": "fail",
+          "trials": [
+            "fail",
+            "fail",
+            "fail"
+          ]
+        },
+        {
+          "category": "alternativas",
+          "name": "a",
+          "reason": "sandbox_unavailable",
+          "status": "no_evaluable",
+          "trials": [
+            "no_evaluable",
+            "no_evaluable",
+            "no_evaluable"
+          ]
+        },
+        {
+          "category": "alternativas",
+          "name": "b",
+          "reason": "tests_passed",
+          "status": "pass",
+          "trials": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "category": "alternativas",
+          "cause": "no_evaluable",
+          "detail": "sandbox_unavailable",
+          "name": "a"
+        }
+      ],
+      "status": "no_evaluable",
+      "task": "d_falta"
+    }
+  ]
+}

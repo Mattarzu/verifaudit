@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "summary": {
+    "counts": {
+      "hallazgos": 1,
+      "no_evaluable": 1,
+      "sana": 1,
+      "tarea_invalida": 1
+    },
+    "evaluable": 2,
+    "score": 50,
+    "total": 4
+  },
+  "tasks": [
+    {
+      "findings": [
+        {
+          "category": "tarea",
+          "cause": "formato_invalido",
+          "detail": "formato de tarea inválido",
+          "name": ""
+        }
+      ],
+      "status": "tarea_invalida",
+      "task": "a_invalida"
+    },
+    {
+      "findings": [],
+      "status": "sana",
+      "task": "b_sana"
+    },
+    {
+      "findings": [
+        {
+          "category": "mutantes",
+          "cause": "verificador_debil",
+          "detail": "tests_passed",
+          "name": "otro"
+        }
+      ],
+      "status": "hallazgos",
+      "task": "c_debil"
+    },
+    {
+      "findings": [
+        {
+          "category": "alternativas",
+          "cause": "no_evaluable",
+          "detail": "sandbox_unavailable",
+          "name": "a"
+        }
+      ],
+      "status": "no_evaluable",
+      "task": "d_falta"
+    }
+  ]
+}

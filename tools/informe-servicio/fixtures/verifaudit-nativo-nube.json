@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "summary": {
+    "counts": {
+      "hallazgos": 0,
+      "no_evaluable": 3,
+      "sana": 0,
+      "tarea_invalida": 0
+    },
+    "evaluable": 0,
+    "score": null,
+    "total": 3
+  },
+  "tasks": [
+    {
+      "findings": [
+        {
+          "category": "alternativas",
+          "cause": "no_evaluable",
+          "detail": "sandbox_unavailable",
+          "name": "alt-a"
+        },
+        {
+          "category": "alternativas",
+          "cause": "no_evaluable",
+          "detail": "sandbox_unavailable",
+          "name": "alt-b"
+        },
+        {
+          "category": "mutantes",
+          "cause": "no_evaluable",
+          "detail": "sin controles negativos evaluables",
+          "name": ""
+        },
+        {
+          "category": "mutantes",
+          "cause": "no_evaluable",
+          "detail": "sandbox_unavailable",
+          "name": "wrong"
+        },
+        {
+          "category": "referencia",
+          "cause": "no_evaluable",
+          "detail": "sandbox_unavailable",
+          "name": "referencia"
+        }
+      ],
+      "status": "no_evaluable",
+      "task": "he-00"
+    },
+    {
+      "findings": [
+        {
+          "category": "alternativas",
+          "cause": "no_evaluable",
+          "detail": "sandbox_unavailable",
+          "name": "alt-a"
+        },
+        {
+          "category": "alternativas",
+          "cause": "no_evaluable",
+          "detail": "sandbox_unavailable",
+          "name": "alt-b"
+        },
+        {
+          "category": "mutantes",
+          "cause": "no_evaluable",
+          "detail": "sin controles negativos evaluables",
+          "name": ""
+        },
+        {
+          "category": "mutantes",
+          "cause": "no_evaluable",
+          "detail": "sandbox_unavailable",
+          "name": "wrong"
+        },
+        {
+          "category": "referencia",
+          "cause": "no_evaluable",
+          "detail": "sandbox_unavailable",
+          "name": "referencia"
+        }
+      ],
+      "status": "no_evaluable",
+      "task": "he-01"
+    },
+    {
+      "findings": [
+        {
+          "category": "alternativas",
+          "cause": "no_evaluable",
+          "detail": "sandbox_unavailable",
+          "name": "alt-a"
+        },
+        {
+          "category": "alternativas",
+          "cause": "no_evaluable",
+          "detail": "sandbox_unavailable",
+          "name": "alt-b"
+        },
+        {
+          "category": "mutantes",
+          "cause": "no_evaluable",
+          "detail": "sin controles negativos evaluables",
+          "name": ""
+        },
+        {
+          "category": "mutantes",
+          "cause": "no_evaluable",
+          "detail": "sandbox_unavailable",
+          "name": "wrong"
+        },
+        {
+          "category": "referencia",
+          "cause": "no_evaluable",
+          "detail": "sandbox_unavailable",
+          "name": "referencia"
+        }
+      ],
+      "status": "no_evaluable",
+      "task": "he-02"
+    }
+  ]
+}
