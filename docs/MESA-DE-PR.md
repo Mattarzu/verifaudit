@@ -38,13 +38,12 @@ Fuentes de diseño: [Codex Code Review y reglas de repo](https://developers.open
 
 ### Usar la misma tarea de caja en ambos brazos
 
-El ZIP de demostración trae nombres distintos para leer ambos casos en un
-solo informe. Para comparar el antes y después en un PR, copiá cada variante
-bajo el mismo nombre de directorio, por ejemplo `carton-count`, en dos raíces
-distintas y guardá un informe v2 por raíz. Usá `carton-count` en
-`required_tasks` del descriptor. Fijá los SHA-256 de los informes una vez
+El [caso de caja](../fixtures/pr-review/carton-counting/README.md) viene
+con la tarea `carton-counting` montada bajo dos raíces distintas, `before` y
+`after`. Las implementaciones son idénticas, cambia solo el test. Guardá
+un informe v2 por raíz y usá `carton-counting` en `required_tasks` del
+descriptor. Fijá los SHA-256 de los informes una vez
 capturados, y pasá el mismo digest de corpus y rúbrica solo si los verificaste
 independientemente. En este ejemplo, el corpus incluye las implementaciones
-y el requisito observable; el test cambia deliberadamente. No uses los
-nombres 01/02 como si fueran dos ejecuciones de la misma tarea. Ante cualquier
+y el requisito observable; el test cambia deliberadamente. Ante cualquier
 `no_evaluable`, la comparación no valida el arreglo.

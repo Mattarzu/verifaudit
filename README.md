@@ -42,6 +42,7 @@ comparison consumes reports rather than executing candidate code. Use
 No regression in the pinned scope is not merge approval.
 
 - [Mesa de PR: workflow, exit codes and provenance limits](docs/MESA-DE-PR.md)
+- [A green PR that misses the packing bug: replay the paired case](fixtures/pr-review/carton-counting/README.md)
 - [Offline evidence viewer for aggregate reports](examples/mesa-de-evidencia.html)
 - [Example repository instructions for Codex review](docs/Codex-review-example/AGENTS.md)
 

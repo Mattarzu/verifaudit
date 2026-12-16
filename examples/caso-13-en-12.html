@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>El PR verde que calculó una caja de menos · VerifAudit</title>
+<style>
+:root{--paper:#eeeae0;--ink:#172825;--pine:#183b34;--red:#942820;--line:#a1a99c;--cream:#fff5dc}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+.wrap{width:min(100%,1100px);margin:auto;padding-inline:clamp(16px,5vw,64px)}header{background:var(--pine);color:var(--cream);border-bottom:4px solid #d9a35d;padding:14px 0}.label,th,code{font:700 13px/1.5 ui-monospace,Consolas,monospace}
+main{padding-block:34px}h1,h2{font:normal clamp(30px,6.8vw,72px)/1.03 Georgia,serif;letter-spacing:-.047em;margin:8px 0 14px;max-width:16ch}h2{font-size:clamp(28px,4vw,42px);max-width:unset}p{margin:6px 0}
+.figure{border-block:3px double var(--pine);padding:16px 0;margin:24px 0;display:grid;gap:14px;grid-template-columns:1fr auto;align-items:center}.diagram{max-width:530px;width:100%;display:block}.callout{padding:8px 16px;border-left:3px solid var(--red);max-width:250px}.callout strong{display:block;color:var(--red)}
+table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:8px 5px;text-align:left;border-bottom:1px solid var(--line);overflow-wrap:anywhere}th:first-child{width:32%}.wrong{color:var(--red);font-weight:750}.right{color:#214d40;font-weight:700}
+.notes{margin-top:23px;display:grid;grid-template-columns:1fr 1fr;gap:18px}.notes section{border-top:1px solid var(--line);padding-top:8px}.notes h2{font:700 13px/1.4 ui-monospace,monospace;letter-spacing:.02em}.body{max-width:74ch}
+@media(max-width:600px){.notes,.figure{grid-template-columns:1fr}.callout{max-width:none}table,th{font-size:13px}}
+</style>
+<header><div class="wrap label">VERIFAUDIT / CASO DE REVISIÓN 01</div></header>
+<main class="wrap">
+<p class="label">PYTHON · CASO FICTICIO REPRODUCIBLE</p><h1>El PR verde que calculó una caja de menos.</h1>
+<p class="body">El test original pasaba con la referencia, pero no detectaba que el candidato descartaba la última unidad. También exigía una implementación concreta y rechazaba dos soluciones que daban el resultado correcto.</p>
+<div class="figure"><svg class="diagram" viewBox="0 0 465 120" role="img" aria-labelledby="fig-title fig-desc">
+<title id="fig-title">Trece unidades, dos cajas</title><desc id="fig-desc">Una caja completa con doce unidades y una segunda caja con la unidad restante.</desc>
+<g fill="none" stroke="#183b34" stroke-width="2"><rect x="6" y="6" width="232" height="88"/><rect x="264" y="6" width="194" height="88" stroke-dasharray="7 4"/></g>
+<g fill="#183b34">
+<rect x="20" y="19" width="25" height="25"/><rect x="55" y="19" width="25" height="25"/><rect x="90" y="19" width="25" height="25"/><rect x="125" y="19" width="25" height="25"/><rect x="160" y="19" width="25" height="25"/><rect x="195" y="19" width="25" height="25"/>
+<rect x="20" y="53" width="25" height="25"/><rect x="55" y="53" width="25" height="25"/><rect x="90" y="53" width="25" height="25"/><rect x="125" y="53" width="25" height="25"/><rect x="160" y="53" width="25" height="25"/><rect x="195" y="53" width="25" height="25"/></g>
+<rect x="281" y="19" width="25" height="25" fill="#942820"/>
+<g fill="#172825" font-family="monospace" font-size="14"><text x="6" y="115">Caja 01 · completa</text><text x="264" y="115">Caja 02 · 1 unidad</text></g>
+</svg><div class="callout"><strong>13 unidades / capacidad 12</strong>Esperado: 2 cajas.<br>El código erróneo devuelve 1.</div></div>
+<h2>Lo que cambió al probar el comportamiento</h2>
+<table><thead><tr><th scope="col">Implementación</th><th scope="col">Tests originales</th><th scope="col">Tests corregidos</th></tr></thead><tbody>
+<tr><th scope="row">Referencia</th><td>Pasa</td><td>Pasa</td></tr>
+<tr><th scope="row">Pierde la última unidad</th><td class="wrong">Aceptación incorrecta</td><td class="right">Rechazo correcto</td></tr>
+<tr><th scope="row">Techo entero</th><td class="wrong">Rechazo incorrecto</td><td class="right">Aceptación correcta</td></tr>
+<tr><th scope="row">Partición por última unidad</th><td class="wrong">Rechazo incorrecto</td><td class="right">Aceptación correcta</td></tr>
+</tbody></table>
+<div class="notes"><section><h2>EJECUTADO</h2><p>8 de 8 resultados esperados al probar directamente estas implementaciones ficticias con pytest. No es una estimación de la precisión del proyecto.</p></section><section><h2>VALIDACIÓN NATIVA</h2><p>El CLI validó el formato. El sandbox de este entorno no pudo arrancar: la auditoría queda no evaluable, sin convertir N/D en cero.</p></section></div>
+</main></html>
