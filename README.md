@@ -25,6 +25,21 @@ local Linux sandbox, not a model, Docker or a remote runner. See requirements
 below. Development: install `pytest==9.2.0` in the test environment; run
 `python -m pytest -q`. GitHub Actions is configured for Python 3.11 and 3.15.
 
+## Diagnose an SQLite change
+
+Run `python -m verifaudit perf --format html > diagnostic.html` and open the
+local report. Inspect repeated SELECT statements, returned rows, writes,
+latency and the first incorrect result. The default scenarios are synthetic.
+Try `--variant faulty` to reproduce a regression. An undetected negative
+control prevents a passing verdict. Add `--pr BASE HEAD --descriptor FILE`
+to include an independent comparison of frozen PR reports.
+
+See [Performance experiments and exit codes](docs/PERFORMANCE.md) and
+[custom SQLite instrumentation](docs/INSTRUMENTACION.md).
+Use the [connection profiler](docs/PROFILER.md) on a dedicated Python SQLite
+connection to count repeated statements in an existing application and compare
+two versions of the same operation. Its summary omits SQL text and row values.
+
 ## Task layout
 
 ```text

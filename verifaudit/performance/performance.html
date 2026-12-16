@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>VerifAudit · Diagnóstico de rendimiento</title>
+<style>
+:root{--bg:#101316;--panel:#171b1f;--line:#343b40;--ink:#f3f5ed;--muted:#aab2b7;--lime:#c4f765;--coral:#ff927c;--ice:#a0bbf8;--paper:#f3f1e8;--grey:#4b5658;--dark:#142022;--red:#9f321c;--green:#276331;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;--sans:Inter,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,dl,dd,figure{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.48 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+main,header>div,footer{width:min(1256px,93%);margin:auto}
+main{min-height:80vh}
+[hidden]{display:none!important}
+h1,h2,h3{letter-spacing:-.04em;font-weight:600;line-height:1.12;text-wrap:balance}
+h1{font-size:clamp(2rem,3.35vw,3rem)}
+h2{font-size:clamp(1.28rem,2vw,1.56rem)}
+h3{font-size:1.14rem}
+button,select,input{font:inherit;color:inherit}
+button,select{cursor:pointer;border:1px solid var(--line);background:transparent;border-radius:6px;line-height:1.2}
+button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:40px;padding:9px 14px;font-size:14px;font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:not(:disabled):hover{border-color:var(--muted);background:#ffffff0b}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #81bdff;outline-offset:4px}
+button svg{width:17px;height:17px;flex:none;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+button,select,.tabs{touch-action:manipulation}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.between{justify-content:space-between}
+.micro,.eyebrow{font:500 11.5px/1.35 var(--mono);text-transform:uppercase;letter-spacing:.07em}
+.eyebrow{color:var(--muted)}
+.mono,code{font-family:var(--mono)}
+p{max-width:68ch}
+.caption{font-size:14px;color:var(--muted);line-height:1.45}
+.narrow{font-size:13px}
+header{border-bottom:1px solid var(--line)}
+header>div{padding:15px 0}
+.brand{font-size:21px;letter-spacing:-1px;font-weight:700;gap:9px}
+.brand svg{width:32px;height:32px}
+.brand .micro{color:var(--muted);font-size:11px;letter-spacing:.03em;border-left:1px solid var(--line);padding:4px 0 4px 16px;margin-left:8px}
+.tools{gap:8px}
+#print{padding:8px 11px}
+#export{color:var(--lime);border-color:#576b39}
+.title{padding:30px 0 24px;gap:18px;display:grid;grid-template-columns:1fr auto;align-items:center}
+.title p{margin-top:10px}
+.global{padding:4px 0 4px 20px;border-left:1px solid var(--line);max-width:350px}
+.global strong{display:block;font-size:18px;letter-spacing:-.02em;margin:3px 0}
+[data-tone=good]{color:var(--lime)}
+[data-tone=bad]{color:var(--coral)}
+[data-tone=wait]{color:#ffcd80}
+.tabs{display:flex;gap:3px;border:1px solid var(--line);padding:3px;border-radius:8px;background:#0e1114;max-width:100%}
+.tabs button{border-color:transparent;color:var(--muted);border-radius:5px;min-height:34px;padding:8px 14px}
+.tabs button[aria-pressed=true]{background:#30373c;color:var(--ink);box-shadow:inset 0 0 0 1px #ffffff10}
+.tabs [data-variant=optimized][aria-pressed=true]{color:var(--lime)}
+.tabs [data-variant=faulty][aria-pressed=true]{color:var(--coral)}
+#domains button{gap:9px}
+#domains svg{width:16px;height:16px}
+#variants button:before{content:"";height:7px;width:7px;border-radius:50%;background:currentColor}
+#variants [data-variant=faulty]:before{border-radius:1px;transform:rotate(45deg)}
+#variants button[aria-pressed=false]:before{opacity:.52}
+.switches{gap:8px 20px;border-top:1px solid var(--line);padding:17px 0}
+.switches>.row{gap:10px}
+.dashboard{display:grid;grid-template-columns:minmax(0,1fr) minmax(295px,29%);gap:14px}
+.panel{min-width:0;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:clamp(16px,2vw,26px)}
+#stats{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;border-bottom:1px solid var(--line);padding-bottom:20px}
+.val{display:flex;align-items:center;gap:.24em;font-size:clamp(32px,3.4vw,47px);font-weight:550;line-height:1.1;letter-spacing:-.06em;margin:9px 0 10px}
+.val .arrow{font-size:.68em;font-weight:400;color:var(--muted);vertical-align:middle}
+#readsNew{color:var(--lime)}
+.lat .val{font-size:clamp(28px,2.65vw,39px);margin-top:clamp(13px,1.1vw,17px)}
+#delta{font-weight:600;color:var(--lime)}
+#latency,#median{overflow-wrap:anywhere}
+.chartHead{margin:20px 0 12px}
+.key{gap:8px 18px}
+.key span{display:inline-flex;align-items:center;gap:7px}
+.key i{display:inline-block;width:15px;height:3px;background:var(--lime)}
+.key .base{background:none;border-top:2px dashed var(--ice)}
+.key .bad{width:8px;height:8px;background:var(--coral);transform:rotate(45deg)}
+#metric{gap:1px}
+#metric button{font-weight:500;font-size:13px;padding:5px 11px;min-height:30px}
+#plot{width:100%;display:block;height:175px;cursor:crosshair;touch-action:pan-y;overflow:visible;margin:6px 0}
+.trace{border:1px solid var(--line);border-radius:7px;padding:12px 14px;background:#101417}
+.trace .row{gap:6px 12px}
+#action{width:100%;accent-color:var(--lime);margin:8px 0 0;cursor:ew-resize}
+#actionLabel{font:600 14px var(--mono)}
+#pair{color:var(--muted);font-size:13px}
+#point{font-size:13px;font-weight:600}
+#point[data-tone=bad]{background:#4c2c26;padding:1px 5px;border-radius:3px}
+.ticket{background:var(--paper);color:var(--dark);display:flex;flex-direction:column;position:relative;border-color:var(--paper)}
+.ticket .caption,.ticket .eyebrow,.ticket .micro{color:var(--grey)}
+.ticket .tally{font-size:clamp(60px,6.5vw,84px);letter-spacing:-.078em;line-height:1.04;margin:18px 0 0;font-weight:550}
+.ticket .tally span+span{font-size:24px;letter-spacing:-.04em;color:var(--grey);font-weight:400;margin-left:8px}
+.ticket[data-tone=bad] #failCount,.ticket .risk{color:var(--red)}
+.ticket[data-tone=good] #failCount{color:var(--green)}
+.ticket .break{margin:20px 0;border:0;border-top:1px dashed #abb1a9}
+.ticket h2{margin:8px 0 6px;font-size:21px}
+.ticket h3{margin:7px 0}
+.ticket .result{font-size:15px;color:#344042}
+.ticket .buttonbox{margin-top:auto;padding-top:16px}
+.ticket button{border:0;background:var(--dark);color:var(--paper);width:100%;min-height:44px;justify-content:space-between}
+.ticket button:hover:not(:disabled){background:#303b3d}
+.ticket button:focus-visible{outline-color:#235396}
+#negative span+span{font-size:18px}
+.ticket .icon{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:#d0e8ab;color:var(--green);font-weight:700;font-family:var(--mono);font-size:19px}
+.ticket[data-tone=bad] .icon{color:var(--red);background:#ffd6c6}
+.ticket[data-tone=wait] .icon{color:#6f4d05;background:#f2ddb1}
+.ticket .why{margin:10px 0 0}
+#failureBox{margin-top:14px;background:#261e1d;border-color:#704237}
+#failureBox h2{margin:7px 0 10px}
+#failureBox .eyebrow{color:var(--coral)}
+#failureBox p{max-width:78ch}
+#failureBox .scroll{max-height:315px;margin-top:10px}
+#differences td:last-child{color:var(--coral)}
+#differences .changed{background:#ff927c0d}
+#differences .changed td:last-child{font-weight:600}
+#differences .same td:last-child{color:var(--muted)}
+.scroll{overflow:auto;scrollbar-width:thin}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;vertical-align:middle;font-weight:400;white-space:nowrap;font-variant-numeric:tabular-nums;padding:12px 12px 12px 0;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--muted);letter-spacing:.02em}
+tbody tr:last-child>td{border-bottom:0}
+td:last-child,th:last-child{padding-right:0}
+details{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
+summary{cursor:pointer;font-size:14px;color:var(--ink);font-weight:600}
+summary::marker{color:var(--muted)}
+.order{border-top:1px solid var(--line);padding-top:19px;margin-top:17px;break-inside:avoid}#alternativeVolume{margin-top:15px}.lower{margin-top:14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.lower .eyebrow{color:var(--ice);margin-bottom:8px}
+.lower h2{margin-bottom:10px}
+#patterns th:nth-child(n+3),#patterns td:nth-child(n+3){text-align:right}
+#patterns code{font-size:13px}
+#patterns{margin-top:9px}
+#patterns td:first-child{color:var(--ice)}
+#patterns .candidate td:first-child{color:var(--lime)}
+#patterns td:last-child{padding:9px 0 9px 4px}
+#patterns .meter{height:3px;border-radius:2px;background:#354048;margin-top:6px}
+#patterns .meter i{display:block;height:3px;background:var(--ice);border-radius:2px}
+#patterns .candidate i{background:var(--lime)}
+.callout{padding:11px 13px;margin-top:14px;background:#232a30;border-radius:6px;border-left:3px solid var(--ice);color:#dbe3e9;font-size:14px}
+#volumes :is(th,td){padding:3px 0;white-space:normal;border:0}
+#volumes tbody th{color:inherit;font-size:inherit;letter-spacing:normal}
+#volumes tr>:not(:first-child){text-align:right;padding-left:8px}
+#volumes td{font-family:var(--mono);font-weight:600}
+#volumeNote{margin-top:6px}
+#storeCase{width:100%;padding:9px;font-size:14px;font-family:var(--mono);min-height:42px;background:#101417}
+#storeCaseLabel{display:block;font-size:13px;color:var(--muted);margin:15px 0 5px}
+.dates{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.dates dd{font-size:20px;letter-spacing:-.04em;margin-top:4px}
+.dates small{display:block;font-size:13px;margin-top:4px}
+.badge{color:var(--coral)}
+#prBox{margin-top:14px}
+#prBox h2{margin:8px 0}
+#prBox p{overflow-wrap:anywhere}
+#prRows li,.methods p{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.methods{margin:24px 0}
+.methods p{margin-top:10px;max-width:94ch}
+footer{padding:20px 0 26px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+@media(min-width:1450px){#plot{height:200px}}
+@media(max-width:1040px){
+.dashboard{grid-template-columns:minmax(0,1fr) 280px}.val{font-size:34px}
+.switches>.row>.eyebrow{display:none}.lat .val{font-size:26px}
+#patterns th:last-child{white-space:normal;width:22%;padding-right:0}
+}
+@media(max-width:890px){
+.dashboard,.lower{grid-template-columns:1fr}
+.ticket{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}
+.ticket .break{display:none}.ticket .tally{margin:4px 0}.ticket .buttonbox{padding-top:14px}
+.title{grid-template-columns:1fr;gap:16px;padding:23px 0 16px}
+.global{border-left:0;border-top:1px solid var(--line);display:flex;flex-flow:row wrap;gap:4px 16px;align-items:center;max-width:none;padding:12px 0 0}
+.global strong{font-size:16px}
+.switches{padding:12px 0;gap:10px}
+}
+@media(max-width:655px){
+main,header>div,footer{width:92%}
+.brand .micro{display:none}
+.switches{display:grid;grid-template-columns:1fr}
+.tabs:not(#metric){flex:1}.tabs:not(#metric) button{flex:1;padding:9px 7px}
+.tabs button{font-size:13px}.ticket{display:flex}.ticket .break{display:block;margin:16px 0}
+.title p{font-size:14px;line-height:1.45}.title h1{font-size:clamp(30px,7.8vw,43px)}
+.global strong{font-size:16px}#checks table{font-size:12px}#checks th,#checks td{white-space:normal;overflow-wrap:anywhere;padding-right:5px}.global .eyebrow{width:100%}
+.panel{padding:17px}
+#stats{grid-template-columns:1fr;gap:14px;padding-bottom:14px}
+.val,.lat .val{font-size:34px;margin:5px 0}.lat .val{font-size:24px}
+.lat{border-top:1px solid var(--line);padding-top:14px}
+.key{gap:5px 12px;font-size:12px}
+.chartHead{gap:10px;margin:14px 0 8px}.chartHead h2{font-size:18px}
+#plot{height:156px}
+.trace{padding:11px}
+#pair{width:100%;order:4;font-size:12px}
+#differences{font-size:13px}
+#differences td{white-space:normal;padding:9px 6px 9px 0}
+#patterns{font-size:12px}#patterns code{font-size:11px}
+#patterns td:nth-child(2),#patterns th:nth-child(2){white-space:normal;overflow-wrap:anywhere}
+#patterns th,#patterns td{padding-right:7px}
+#patterns th{font-size:11px}
+#volumes{font-size:13px}
+}
+@media(max-width:410px){
+.brand{font-size:18px;gap:6px}.brand svg{width:26px;height:26px}
+#export{padding:8px 10px;font-size:13px}.tools{gap:5px}
+#export svg{display:none}.tabs button{font-size:12px}.micro,.eyebrow{font-size:11px}
+}
+@media print{
+:root{color-scheme:light;--bg:#fff;--panel:#fff;--ink:#101820;--muted:#374043;--line:#bac2c6;--paper:#fff;--dark:#141b1d;--lime:#205d33;--coral:#92230f;--ice:#29487a}
+body{font-size:11pt}main,header>div,footer{width:100%}
+header>div,.title,.switches{padding:10px 0}
+.tools,.ticket .buttonbox,#metric,#action,.tabs [aria-pressed=false],.methods{display:none!important}
+.tabs,.tabs button[aria-pressed=true],.trace,#storeCase,#failureBox,.callout{background:white;color:black;box-shadow:none}
+.callout{border:1px solid #929b9f}
+.dashboard,.lower{display:block}.panel{break-inside:avoid;margin-bottom:12px;padding:13px;border-color:#a3a7a8}
+#stats{grid-template-columns:1fr 1fr}.ticket{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}
+.ticket .break{display:none}.ticket .tally{font-size:40px;padding:0}
+#plot{height:130px}.scroll,#failureBox .scroll{max-height:none;overflow:visible}
+th,td{padding:6px 10px 6px 0}.trace .row{gap:5px 10px}.title{grid-template-columns:1fr}
+#differences tr{break-inside:avoid}.global{max-width:none}
+#failureBox{break-inside:auto}#printCase{display:block!important}#storeCase,#storeCaseLabel{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="row between">
+ <div class="row brand"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="8" fill="#c4f765"/><path d="M6 9.5H11L17 23L25 6H30L19 29H15Z" fill="#101316"/><path d="M22 27H30" stroke="#101316" stroke-width="3"/></svg>VerifAudit<span class="micro">Laboratorio SQL</span></div>
+ <div class="row tools">
+ <button id="print" aria-label="Imprimir la vista actual" title="Imprimir la vista actual"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg></button>
+ <button id="export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>Exportar JSON</button>
+ </div>
+</div>
+</header>
+<noscript>Para explorar este informe local, abrí el archivo en un navegador con JavaScript habilitado.</noscript>
+<main>
+ <div class="title">
+  <div><h1>Diagnóstico de rendimiento</h1><p class="caption">Ensayo sintético con SQLite en memoria. Explorá el costo por acción y comprobá el resultado.</p></div>
+  <div class="global"><div class="eyebrow">Veredicto de la ejecución</div><strong id="globalVerdict"></strong><div id="scope" class="caption narrow"></div></div>
+ </div>
+ <div class="row between switches">
+  <div class="row"><span class="eyebrow">Escenario</span>
+  <div id="domains" class="tabs" role="group" aria-label="Escenario">
+    <button data-domain="ranking" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20v-9h6v9M9 20V4h6v16m0 0v-6h6v6M2 20h20"/></svg>Ranking</button>
+    <button data-domain="catalog" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7 4.8l9 5"/></svg>Catálogo</button>
+  </div></div>
+  <div class="row"><span class="eyebrow">Explorar</span>
+  <div id="variants" class="tabs" role="group" aria-label="Variante a explorar">
+    <button data-variant="optimized" aria-pressed="true">Optimización</button>
+    <button data-variant="faulty" aria-pressed="false">Control con error</button>
+  </div></div>
+ </div>
+ <div class="dashboard">
+  <section class="panel dataPanel" aria-label="Métricas del escenario">
+   <div id="stats">
+    <div><div class="eyebrow">Lecturas SQL · base → variante</div><div class="val"><span id="readsOld"></span><span class="arrow">→</span><span id="readsNew"></span></div><div id="delta" class="caption"></div></div>
+    <div class="lat"><div class="eyebrow">Latencia p95 · milisegundos</div><div id="latency" class="val"><span id="p95A"></span><span class="arrow">→</span><span id="p95B"></span></div><div id="median" class="caption"></div></div>
+   </div>
+   <figure>
+    <div class="row between chartHead">
+     <h2 id="chartTitle">Traza de acciones</h2>
+     <div class="tabs" role="group" id="metric" aria-label="Unidad del gráfico">
+      <button data-metric="reads" aria-pressed="true">Lecturas</button>
+      <button data-metric="ms" aria-pressed="false">Tiempo</button>
+     </div>
+    </div>
+    <figcaption class="key row caption narrow"><span><i class="base"></i>Base</span><span><i></i><b id="legend"></b></span><span><i class="bad"></i>Diferencia</span></figcaption>
+    <svg viewBox="0 0 740 175" id="plot" role="img" aria-labelledby="chartTitle" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="trace">
+     <div class="row between" aria-live="polite" aria-atomic="true"><label id="actionLabel" for="action"></label><span id="pair"></span><span id="point"></span></div>
+     <input type="range" min="1" max="100" step="1" id="action" value="1" aria-label="Inspeccionar una acción">
+    </div>
+   </figure>
+  </section>
+  <aside class="ticket panel" id="receipt" aria-live="polite">
+   <div>
+   <div class="row between"><span class="micro">Resultado explorado</span><span class="icon" aria-hidden="true" id="stamp"></span></div>
+   <div class="tally"><span id="failCount"></span><span id="n"></span></div>
+   <p class="caption">resultados distintos de la referencia</p>
+   <h2 id="quality"></h2><p class="result" id="rule"></p>
+   </div>
+   <hr class="break">
+   <div>
+   <div class="eyebrow">Verificador del escenario</div><h3 id="auditState"></h3>
+   <p class="caption" id="auditDetail"></p><p class="caption why" id="baseStatus"></p>
+   <div class="buttonbox"><button id="negative"><span id="negativeText">Inspeccionar el error</span><span aria-hidden="true">↘</span></button></div>
+   </div>
+  </aside>
+ </div>
+ <section id="failureBox" class="panel" hidden>
+ <div class="eyebrow">Primer contraejemplo</div><h2 id="firstFailure" tabindex="-1"></h2><p class="caption" id="mismatchDetail"></p>
+ <div class="scroll" tabindex="0" aria-label="Filas del primer contraejemplo">
+ <table id="differences" aria-label="Referencia y variante en la primera acción divergente">
+  <thead><tr><th scope="col">Puesto</th><th scope="col">Esperado</th><th scope="col">Obtenido</th></tr></thead><tbody></tbody>
+ </table>
+ </div>
+ </section>
+ <section class="panel" id="prBox" hidden><div class="eyebrow">Mesa de PR · comparación adjunta</div>
+  <h2 id="prVerdict"></h2><p class="caption" id="prBody"></p><ul id="prRows"></ul>
+ </section>
+ <div class="lower">
+ <section class="panel">
+  <div class="eyebrow">01 / Origen del costo</div>
+  <h2>Consultas por operación</h2><p id="patternSummary" class="caption"></p>
+  <div class="scroll">
+  <table id="patterns" aria-label="Lecturas por etiqueta de operación"><thead><tr><th scope="col">Serie</th><th scope="col">Etiqueta</th><th scope="col">Total</th><th scope="col">Pico por acción</th></tr></thead><tbody></tbody></table>
+  </div>
+  <div class="callout">
+   <table id="volumes" aria-label="Totales de la prueba" aria-describedby="volumeNote">
+    <thead><tr><th scope="col">Actividad SQL</th><th scope="col">Base</th><th scope="col">Variante</th></tr></thead>
+    <tbody>
+     <tr><th scope="row">Filas devueltas</th><td id="rowsOld"></td><td id="rowsNew"></td></tr>
+     <tr id="writes"><th scope="row">Escrituras</th><td id="writesOld"></td><td id="writesNew"></td></tr>
+    </tbody>
+   </table>
+   <p class="caption narrow" id="volumeNote">Cada SELECT instrumentado suma las filas que devuelve. Las filas escaneadas quedan fuera de la medición.</p>
+  </div>
+  <p id="alternativeVolume" class="caption narrow"></p>
+  <details id="checks" hidden><summary>Controles del verificador</summary>
+   <div class="scroll"><table aria-label="Evidencia del clasificador"><thead><tr><th>Implementación</th><th>Clase</th><th>Decisión</th></tr></thead><tbody id="observations"></tbody></table></div>
+   <p class="caption narrow">El verificador debería aceptar la base y las dos alternativas, y rechazar la versión con error.</p>
+  </details>
+ </section>
+ <section class="panel">
+  <div class="eyebrow">02 / Prueba independiente</div>
+  <h2>El límite de las 04:00</h2>
+  <p class="caption">El día comercial comienza a las 04:00, hora local. Un chequeo débil acepta tanto la fecha del movimiento como la anterior. Una regla independiente decide cuál corresponde.</p>
+  <label for="storeCase" id="storeCaseLabel">Elegí una operación de caja</label><select id="storeCase"></select>
+  <p id="printCase" hidden></p>
+  <div aria-live="polite"><dl class="dates"><div><dt class="caption">Fecha esperada</dt><dd id="storeExpected"></dd></div><div><dt class="caption">Fecha obtenida</dt><dd id="storeActual"></dd></div></dl>
+   <p id="storeResult" class="caption"></p></div>
+  <p id="storeSummary" class="callout"></p>
+  <div class="order">
+   <div class="eyebrow">03 / Persistencia</div>
+   <h2>El pedido que desaparece</h2>
+   <p class="caption" id="orderText"></p>
+   <div class="scroll"><table aria-label="Pedido en dos conexiones SQLite">
+    <thead><tr><th scope="col">Guardado</th><th scope="col">Al crear</th><th scope="col">Al reabrir</th></tr></thead>
+    <tbody id="orderRows"></tbody>
+   </table></div>
+   <p class="caption narrow" id="reloadNote"></p>
+  </div>
+ </section>
+ </div>
+ <details class="methods"><summary>Cómo se midió y qué límites tiene la prueba</summary>
+ <p>La base y la variante procesan los mismos eventos en dos bases de datos independientes. En cada paso se comparan todos los valores y su orden con una referencia calculada en Python. La banda inferior de la traza identifica las acciones en que al menos una de las dos salidas difiere.</p>
+ <p>Las lecturas cuentan sentencias SELECT instrumentadas. P50 y p95 son los tiempos que alcanzó o mejoró al menos el 50 % y el 95 % de las acciones, respectivamente. Se incluyen la escritura y la lectura del resultado. La duración puede variar entre ejecuciones. El ensayo no mide la factura de alojamiento, la red ni el tráfico concurrente.</p>
+ <p>El veredicto superior evalúa los resultados y el presupuesto de lecturas y escrituras de la selección original. Las latencias se muestran como referencia. Si se adjuntaron informes de PR, también se considera su comparación. El selector permite explorar el control con error sin modificar ese veredicto. La caja usa casos sintéticos separados. La prueba del pedido crea bases temporales de SQLite y las elimina al terminar. Este informe no autoriza cambios ni acredita una ejecución aislada.</p>
+ </details>
+</main>
+<footer class="row between"><b>VerifAudit</b><span>Datos sintéticos · La exploración y la exportación funcionan sin red.</span></footer>
+<script id="payload" type="application/json">__VA_PAYLOAD__</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const all = q => Array.from(document.querySelectorAll(q));
+const data = JSON.parse($('payload').textContent);
+const fmt = n => Number.isFinite(n) ? n.toLocaleString('es-AR') : 'N/D';
+const time = n => Number.isFinite(n) ? n.toLocaleString('es-AR', {minimumFractionDigits:3,maximumFractionDigits:3}) : 'N/D';
+const str = (id,value) => $(id).textContent=value;
+const put = (id,value,tone) => { str(id,value); $(id).dataset.tone=tone; };
+const language = {
+ NO_REGRESSION:['Sin regresión observada','good'], REGRESSION:['Regresión detectada','bad'],
+ INVALID:['Evidencia inválida','bad'], INCONCLUSIVE:['Sin conclusión','wait']
+};
+const variantName=v=>v==='optimized'?'Optimización':'Control con error';
+const domainName=n=>n==='ranking'?'Ranking':'Catálogo';
+const group=(k,value)=>all('[data-'+k+']').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[k]===value)));
+const largeLabel=n=>String(n).padStart(2,'0');
+function make(tag,parent,content){
+ const node=document.createElement(tag);if(content!==undefined)node.textContent=content;parent.append(node);return node;
+}
+function showPR(){
+ put('globalVerdict',...language[data.verdict]);
+ str('scope',variantName(data.selection)+' · '+data.scenarios.map(s=>domainName(s.name)).join(' y ')+(data.pr?' · con PR':' · sin PR'));
+ if(!data.pr)return;
+ const p=data.pr;
+ $('prBox').hidden=false;
+ put('prVerdict',...language[p.verdict]);
+ str('prBody','Regresiones registradas · '+p.regressions.length+'   /   Brechas de cobertura · '+p.coverage_gaps.length+'   /   Motivo · '+p.reason);
+ for(const rec of [...p.regressions,...p.coverage_gaps]){
+  make('li',$('prRows'),[rec.task,rec.code,rec.cause,rec.name].filter(Boolean).join(' · '));
+ }
+}
+function orderCheck(){
+ const o=data.order_reload;
+ const names={baseline:'Referencia',explicit:'Commit explícito',context:'Con contexto',faulty:'Sin commit'};
+ str('orderText','Pedido '+o.order+' · Se espera '+o.expected+' registro al volver a abrir la base en otra conexión.');
+ for(const r of o.cases){
+  const row=make('tr',$('orderRows'));
+  make('th',row,names[r.name]).scope='row';
+  make('td',row,fmt(r.before));
+  make('td',row,fmt(r.after)).dataset.tone=r.after===o.expected?'good':'bad';
+ }
+ str('reloadNote',o.audit.status==='sana'
+   ? 'Las cuatro versiones mostraban el pedido al crearlo. Solo la que omitió confirmar la transacción lo perdió al cerrar la conexión.'
+   : 'Revisar el control de persistencia. Estado del verificador · '+o.audit.status);
+}
+function store(){
+ const s=data.store_day;
+ s.cases.forEach((r,i)=>{
+  const opt=make('option',$('storeCase'),largeLabel(i+1)+'  /  '+r.timestamp.replace('T','  '));
+  opt.value=String(i);
+ });
+ const update=()=>{
+  const r=s.cases[Number($('storeCase').value)];
+  str('printCase',r.timestamp.replace('T',' · '));
+  str('storeExpected',r.expected);
+  put('storeActual',r.actual,r.actual===r.expected?'good':'bad');
+  const decision=b=>b?'acepta':'rechaza';
+  str('storeResult','Chequeo débil · '+decision(r.weak_accept)+'    /    Regla independiente · '+decision(r.strict_accept));
+ };
+ $('storeCase').addEventListener('change', update);
+ update();
+ str('storeSummary',s.cases.length+' casos. Falsas aceptaciones de '+s.false_accepts_before+' a '+s.false_accepts_after+'. Rechazos de respuestas válidas con la regla independiente · '+s.false_rejects_after+'.');
+}
+let scenario=data.scenarios[0],variant=data.selection,metric='reads',selected=1;
+const active=()=>scenario[variant];
+function showChecks(){
+ const logs=scenario.observations||[];
+ const rows=$('observations');
+ rows.replaceChildren();
+ $('checks').hidden=!logs.length;
+ const names={baseline:'Base',optimized:'Optimización',faulty:'Control con error',alternative:'Alternativa'};
+ const types={referencia:'Referencia',alternativas:'Válida',mutantes:'Con error'};
+ const states={pass:'Aceptada',fail:'Rechazada',no_evaluable:'Sin evidencia'};
+ for(const entry of logs){
+  const row=make('tr',rows);
+  make('td',row,names[entry.name]||entry.name);
+  make('td',row,types[entry.category]||entry.category);
+  const observed=make('td',row,states[entry.status]||entry.status);
+  observed.dataset.tone=(entry.category==='mutantes'?'fail':'pass')===entry.status?'good':'bad';
+ }
+}
+function showPatterns(){
+ const r=active(),body=document.querySelector('#patterns tbody');
+ body.replaceChildren();
+ const costly=r.patterns.filter(p=>p.side==='baseline').sort((a,b)=>b.count-a.count)[0];
+ str('patternSummary',costly?('La operación '+costly.label+' acumuló '+fmt(costly.count)+' lecturas en la base. El pico fue de '+fmt(costly.max_per_action)+' por acción.'):'Sin lecturas registradas.');
+ const peak=Math.max(1,...r.patterns.map(p=>p.count));
+ for(const p of r.patterns){
+  const row=make('tr',body);row.className=p.side==='candidate'?'candidate':'baseline';
+  make('td',row,p.side==='baseline'?'Base':'Variante');
+  const cell=make('td',row),code=make('code',cell);
+  p.label.split('.').forEach((part,i)=>{if(i){code.append('.');make('wbr',code)}code.append(part)});
+  const meter=make('div',cell);meter.className='meter';make('i',meter).style.width=(p.count*100/peak)+'%';
+  make('td',row,fmt(p.count));make('td',row,fmt(p.max_per_action));
+ }
+ const alt=scenario.alternative.candidate;
+ str('alternativeVolume','La segunda alternativa usó '+fmt(alt.reads)+' SELECT y devolvió '+fmt(alt.rows_returned)+' filas. Contar solo consultas puede ocultar el volumen transferido.');
+ str('rowsOld',fmt(r.baseline.rows_returned));str('rowsNew',fmt(r.candidate.rows_returned));
+ str('writesOld',fmt(r.baseline.writes));str('writesNew',fmt(r.candidate.writes));
+}
+function showDiff(){
+ const failure=active().first_failure, rank=scenario.name==='ranking';
+ const rows=document.querySelector('#differences tbody');
+ rows.replaceChildren();
+ $('failureBox').hidden=!failure;
+ str('firstFailure','');
+ if(!failure)return;
+ str('firstFailure','Acción '+failure.action+' · '+(rank?'un jugador ocupa dos puestos':'un producto agotado sigue a la venta'));
+ const lost=failure.expected.filter(r=>!failure.actual.some(t=>t[0]===r[0]));
+ const repeated=failure.actual.find((r,i,arr)=>arr.findIndex(a=>a[0]===r[0])!==i);
+ const stale=failure.actual.find(r=>r[2]===0);
+ const why=rank?((repeated?.[1]??'Un jugador')+' aparece dos veces. El ranking debe conservar el mejor puntaje de cada persona.'):
+ ((stale?.[0]??'Un artículo')+' aparece con stock cero. Solo se admiten productos disponibles.');
+ const out=lost.length?' Quedó afuera '+lost.map(r=>rank?r[1]:r[0]).join(', ')+'.':'';
+ str('mismatchDetail',why+out);
+ const describe=r=>!r?'—':rank?r[1]+' · '+r[2]+' pts':r[0]+' · '+r[1]+' ¢ · '+r[2]+' u.';
+ for(let i=0;i<Math.max(failure.expected.length,failure.actual.length);i++){
+  const left=failure.expected[i],right=failure.actual[i],row=make('tr',rows);
+  const same=JSON.stringify(left)===JSON.stringify(right);
+  row.className=same?'same':'changed';
+  make('td',row,largeLabel(i+1));make('td',row,describe(left));make('td',row,(same?'':'≠ ')+describe(right));
+ }
+}
+function showStats(){
+ const r=active(), a=r.baseline, b=r.candidate, neg=variant==='faulty', fail=r.mismatches;
+ str('readsOld',fmt(a.reads));str('readsNew',fmt(b.reads));
+ const delta=a.reads?(a.reads-b.reads)/a.reads:0;
+ const pct=Number.isFinite(delta)?Math.abs(100*delta).toLocaleString('es-AR',{maximumFractionDigits:1}):null;
+ str('delta',a.reads===0?'Sin base para comparar':delta===0?'Mismo número de lecturas':pct+' % '+(delta>0?'menos':'más')+' lecturas');
+ $('delta').style.color=delta<0?'var(--coral)':delta>0?'var(--lime)':'var(--muted)';
+ str('p95A',time(a.p95_ms));str('p95B',time(b.p95_ms));str('median','Mediana · '+time(a.p50_ms)+' → '+time(b.p50_ms)+' ms');
+ const audit=scenario.audit.status, rank=scenario.name==='ranking';
+ const warning=!fail&&(neg||r.baseline_mismatches||audit!=='sana');
+ $('receipt').dataset.tone=fail?'bad':warning?'wait':'good';
+ str('failCount',fail);str('n','/ '+r.actions);
+ str('stamp',fail?'×':warning?'?':'✓');
+ str('quality', fail?'El resultado cambió':neg?'El error pasó inadvertido':'La variante coincide');
+ const rule=rank?'Un puesto por jugador, con su mejor puntaje. Los empates se ordenan por identificador.':'Solo productos con stock, por precio ascendente y código de artículo.';
+ str('rule',rule+' Límite de '+fmt(data.limit)+' filas.');
+ const labels={sana:'Detectó el control con error',hallazgos:'Con hallazgos',no_evaluable:'Sin evidencia suficiente',tarea_invalida:'Tarea inválida'};
+ str('auditState',labels[audit]||'Requiere revisión');
+ const f=scenario.faulty, findings=scenario.audit.findings;
+ let detail=f.first_failure?'El control con error difiere en '+f.mismatches+' de '+f.actions+' acciones. Primera diferencia en la '+f.first_failure.action+'.':
+  rank&&Number(data.limit)===1?'Con un solo puesto visible, la repetición del jugador queda oculta. Repetí la prueba con un límite mayor.':'La prueba no distingue el control con error de una salida válida.';
+ if(findings.length)detail+=' Hallazgos · '+[...new Set(findings.map(i=>i.cause))].join(', ')+'.';
+ str('auditDetail',detail);
+ str('baseStatus','Diferencias de la base · '+r.baseline_mismatches+' de '+r.actions);
+ str('negativeText',neg?'Volver a la optimización':f.first_failure?'Ver el error en la acción '+f.first_failure.action:'Explorar el control');
+ str('legend',variantName(variant));
+}
+const plot=$('plot');
+let axis=null;
+function svg(tag,attr,content){
+ const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ for(const k of Object.keys(attr))node.setAttribute(k,String(attr[k]));
+ if(content!==undefined)node.textContent=content;
+ plot.append(node);return node;
+}
+function inspect(value){
+ const r=active(),n=r.series.length;
+ selected=Math.max(1,Math.min(n,Math.round(Number(value))));
+ $('action').value=selected;
+ const x=r.series[selected-1];
+ const reads=fmt(x.base_reads)+' → '+fmt(x.candidate_reads)+' lect.';
+ const ms=time(x.base_ms)+' → '+time(x.candidate_ms)+' ms';
+ str('actionLabel','Acción '+x.action+' / '+n);
+ str('pair',metric==='reads'?reads+' · '+ms:ms+' · '+reads);
+ put('point',x.ok?'Coincide':'Diferencia',x.ok?'good':'bad');
+ $('action').setAttribute('aria-valuetext','Acción '+x.action+', '+reads+', '+ms+', '+$('point').textContent);
+ if(axis){
+  const pos=axis.x(selected-1);
+  axis.guide.setAttribute('x1',pos);axis.guide.setAttribute('x2',pos);
+  axis.points.forEach((dot,k)=>{dot.setAttribute('cx',pos);dot.setAttribute('cy',axis.y(x[axis.keys[k]]));});
+ }
+}
+function draw(){
+ const series=active().series,n=series.length;
+ const W=Math.max(210,plot.clientWidth||740),H=plot.clientHeight||175;
+ plot.setAttribute('viewBox','0 0 '+W+' '+H);plot.replaceChildren();
+ const keys=metric==='reads'?['base_reads','candidate_reads']:['base_ms','candidate_ms'];
+ const vals=series.flatMap(d=>keys.map(k=>d[k]));
+ const mx=Math.max(0.0001,...vals);
+ const max=metric==='reads'?Math.ceil(mx/2)*2:Math.max(.002,Math.ceil(mx*500)/500);
+ const L=metric==='reads'?28:49,R=W-10,top=12,bottom=H-48;
+ const dx=(R-L)/n,x=i=>L+(i+0.5)*dx,y=v=>bottom-(bottom-top)*v/max;
+ const tick=(xp,yp,msg,anchor='middle')=>svg('text',{x:xp,y:yp,fill:'var(--muted)','text-anchor':anchor,'font-size':11,'font-family':'var(--mono)'},msg);
+ const line=(x1,y1,x2,y2,color,extra={})=>svg('line',{x1,y1,x2,y2,stroke:color,'stroke-width':1,...extra});
+ const ink='var(--line)',colors=['var(--ice)','var(--lime)'];
+ for(const v of [0,max/2,max]){
+  line(L,y(v),R,y(v),ink);
+  tick(L-7,y(v)+4,metric==='reads'?fmt(v):time(v),'end');
+ }
+ const ticks=W<370?[1,25,50,75,n]:[1,20,40,60,80,n];
+ for(const t of ticks){
+  line(x(t-1),top,x(t-1),bottom,ink,{'stroke-dasharray':'2 4'});
+  tick(x(t-1),H-4,t);
+ }
+ keys.forEach((key,i)=>{
+  const path=series.map((d,j)=>(j===0?'M':'L')+x(j).toFixed(2)+' '+y(d[key]).toFixed(2)).join(' ');
+  const attrs={d:path,stroke:colors[i],fill:'none','stroke-width':2,'stroke-linejoin':'round'};
+  if(!i)attrs['stroke-dasharray']='6 4';
+  svg('path',attrs);
+ });
+ for(const [i,t] of series.entries()){
+  svg('rect',{x:L+i*dx,y:bottom+10,width:Math.max(dx-.8,1),height:t.ok?7:11,rx:.5,fill:t.ok?'var(--lime)':'var(--coral)',opacity:t.ok ? .55 : 1});
+ }
+ const guide=line(x(0),top-3,x(0),bottom+22,'var(--ink)',{'stroke-width':1.25});
+ const points=colors.map(c=>svg('circle',{cx:0,cy:0,r:4,fill:c,stroke:'var(--panel)','stroke-width':1.5}));
+ axis={keys,points,guide,x,y,L,dx};
+ inspect(selected);
+}
+function refresh(){
+ group('domain',scenario.name);group('variant',variant);group('metric',metric);
+ const r=active();$('action').max=r.series.length;
+ selected=r.first_failure?.action||scenario.faulty.first_failure?.action||1;
+ showStats();showPatterns();showChecks();showDiff();draw();
+}
+all('[data-domain]').forEach(b=>{
+ const s=data.scenarios.find(o=>o.name===b.dataset.domain);
+ b.hidden=!s;
+ if(s)b.onclick=()=>{scenario=s;refresh()};
+});
+all('[data-variant]').forEach(b=>b.onclick=()=>{variant=b.dataset.variant;refresh()});
+all('[data-metric]').forEach(b=>b.onclick=()=>{metric=b.dataset.metric;group('metric',metric);draw()});
+$('negative').onclick=()=>{
+ variant=variant==='faulty'?'optimized':'faulty';refresh();
+ if(active().first_failure){$('firstFailure').focus();$('failureBox').scrollIntoView?.({block:'nearest'});}
+ else document.querySelector('[data-variant="'+variant+'"]').focus();
+};
+$('action').oninput=event=>inspect(event.target.value);
+function choose(event){
+ if(!axis)return;
+ const box=plot.getBoundingClientRect();
+ const action=Math.floor((event.clientX-box.left-axis.L)/axis.dx)+1;
+ if(action!==selected)inspect(action);
+}
+plot.addEventListener('pointerdown',choose);
+plot.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)choose(e)});
+$('print').onclick=()=>window.print();
+$('export').onclick=()=>{
+ const blob=new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'});
+ const url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download='VerifAudit-rendimiento.json';
+ document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
+window.addEventListener('beforeprint',draw);window.addEventListener('afterprint',draw);
+window.addEventListener('resize',draw);
+showPR();store();orderCheck();refresh();
+</script>
+</body>
+</html>
