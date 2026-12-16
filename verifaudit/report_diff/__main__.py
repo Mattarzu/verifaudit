@@ -187,6 +187,25 @@ def classified_state(causes):
     return "sana"
 
 
+def validate_observed_risk(candidates, findings):
+    # A decisive reported candidate must agree with its declared risk.
+    # Older v2 aggregate rows without candidates retain their original contract.
+    # Unknown candidates cannot support an evaluable task; equivalent controls
+    # need human review, not a false weak-verifier finding.
+    for candidate in candidates:
+        category, name, status = (candidate[key] for key in ("category", "name", "status"))
+        require(status in {"pass", "fail"} and (category != "referencia" or status == "pass"),
+                "inconsistent_trials")
+        if candidate.get("declared_equivalent", False):
+            continue
+        if category == "mutantes":
+            require((("verificador_debil", category, name) in findings) == (status == "pass"),
+                    "inconsistent_trials")
+        elif category == "alternativas":
+            require((("verificador_injusto", category, name) in findings) == (status == "fail"),
+                    "inconsistent_trials")
+
+
 def report(raw, arm=None):
     if arm is not None:
         require(hashlib.sha256(raw).hexdigest() == arm.report_sha256, "report_hash_mismatch")
@@ -210,6 +229,8 @@ def report(raw, arm=None):
         require(status == classified_state({value[0] for value in findings}), "task_state_mismatch")
         if "candidates" in row:
             validate_candidates(row["candidates"], None if arm is None else arm.repetitions)
+            if status in EVALUABLE:
+                validate_observed_risk(row["candidates"], findings)
         tasks[task] = Task(status, frozenset(value for value in findings if value[0] in RISK))
         counts[status] += 1
     evaluable = counts["sana"] + counts["hallazgos"]

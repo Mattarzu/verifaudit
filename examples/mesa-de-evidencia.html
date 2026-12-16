@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>VerifAudit · Mesa de evidencia</title>
+<style>
+:root{--paper:#eeeae0;--ink:#172825;--muted:#505c56;--rule:#a9b0a3;--pine:#183b34;--red:#982b24;--blue:#35526a;--amber:#775122;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.52 system-ui,sans-serif}button,input{font:inherit}button{color:inherit;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #156b95;outline-offset:3px}.wrap{max-width:1380px;margin:auto;padding:0 clamp(16px,4vw,64px)}.mast{background:var(--pine);color:#f9f3df;padding:16px 0;border-bottom:4px solid #d9a35d}.mast .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.brand{font:bold 20px var(--mono);letter-spacing:-.04em;display:flex;align-items:center;gap:12px}.brand svg{width:27px;height:27px}.meta,.kicker,.ordinal,th{font:700 12px/1.4 var(--mono);letter-spacing:.065em;text-transform:uppercase}.mast .meta{color:#dce5ce}.top{display:grid;grid-template-columns:1fr minmax(230px,320px);gap:28px;padding:38px 0 27px;align-items:end;border-bottom:1px solid var(--rule)}h1,h2,h3,p{margin:0}h1,h2{font-family:Georgia,serif;line-height:1.03;font-weight:normal;letter-spacing:-.045em}h1{font-size:clamp(46px,8vw,101px);margin:8px 0 12px}h2{font-size:clamp(34px,5vw,57px);margin:8px 0 12px;overflow-wrap:anywhere}.intro,.hint{color:var(--muted);max-width:62ch}.file{display:grid;gap:9px;border-left:3px solid var(--pine);padding-left:14px}.file input{max-width:100%;font-size:14px}.file button{width:max-content;background:transparent;border:0;border-bottom:1px solid;padding:1px}.error{color:var(--red);font-weight:bold;margin-top:8px;overflow-wrap:anywhere}.rail{padding:20px 0 24px;border-bottom:3px double var(--pine)}.railhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline;margin-bottom:10px}.sprint{display:flex;height:13px;gap:3px;background:var(--rule);padding:2px}.sprint span{min-width:0}.sprint .clean{background:#255746}.sprint .finding{background:repeating-linear-gradient(135deg,#9c2c25 0 4px,#dec5aa 4px 6px)}.sprint .unclear{background:repeating-linear-gradient(90deg,#416582 0 3px,#d3dbdc 3px 5px)}.sprint .invalid{background:#926933}.legend{display:flex;gap:10px 23px;flex-wrap:wrap;margin-top:9px;font-size:14px}.legend strong{font-family:var(--mono)}.body{display:grid;grid-template-columns:minmax(230px,29%) minmax(0,1fr);min-height:515px}.index{border-right:1px solid var(--rule);padding:23px 17px 28px 0;min-width:0}.filter{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}.filter button{background:transparent;border:1px solid var(--rule);padding:4px 9px;font-size:13px}.filter [aria-pressed=true]{background:var(--pine);color:white;border-color:var(--pine)}.task{width:100%;display:grid;grid-template-columns:35px minmax(0,1fr);text-align:left;gap:7px;border:0;border-top:1px solid var(--rule);background:transparent;padding:10px 6px}.task[aria-pressed=true]{box-shadow:inset 3px 0 var(--red);background:#e1e2d6}.task strong{overflow-wrap:anywhere}.task small{display:block;color:var(--muted)}.num{font:700 13px/1.9 var(--mono);color:var(--muted)}.detail{padding:23px 0 30px clamp(15px,3vw,45px);min-width:0}.flag{font-weight:750}.clean{color:var(--pine)}.finding{color:var(--red)}.unclear{color:var(--blue)}.invalid{color:var(--amber)}.ledger{width:100%;border-collapse:collapse;margin:10px 0 19px;table-layout:fixed}.ledger th,.ledger td{border-bottom:1px solid var(--rule);padding:8px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.ledger th:nth-child(1){width:42%}.ledger th:nth-child(2){width:38%}.marks{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}.marks span{font:700 14px/23px var(--mono);text-align:center;width:23px;height:23px;background:var(--pine);color:white}.marks .fail{background:var(--red)}.marks .unknown{background:#e0e3d9;color:#223938;border:1px solid #687774}.result{font:700 12px var(--mono)}.return{margin:0 0 14px;padding:0;border:0;border-bottom:1px solid;background:transparent}.result.bad{color:var(--red);font-weight:850}.evidence{list-style:none;padding:0;margin:9px 0 20px}.evidence li{border-top:1px solid var(--rule);padding:8px 6px 8px 12px;border-left:3px solid var(--red);overflow-wrap:anywhere}.evidence code{font:700 13px var(--mono)}.foot{border-top:1px solid var(--rule);padding:16px 0;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap;font-size:13px}.empty{padding:12px 0;color:var(--muted)}.sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:740px){.top,.body{grid-template-columns:1fr}.top{padding-top:28px;gap:19px}.index{border-right:0;border-bottom:1px solid var(--rule);padding-right:0;padding-bottom:14px}.detail{padding-left:0}.task{padding-block:8px}.ledger td{font-size:14px}}@media print{.mast,.filter,.file{display:none}.wrap{padding:0}.body{grid-template-columns:30% 1fr}}
+</style>
+<header class="mast"><div class="wrap"><div class="brand"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M2 4h24M2 14h24M2 24h24M7 2v24m14-24v24" fill="none" stroke="currentColor" opacity=".6"/><path d="m6 13 6 6L24 6" fill="none" stroke="#f9bf79" stroke-width="3"/></svg>VerifAudit</div><span class="meta">Mesa de revisión / evidencia verificable</span></div></header>
+<main class="wrap">
+<section class="top"><div><p class="kicker" id="source">Serie 01 · datos ficticios</p><h1>Mesa de evidencia</h1><p class="intro">¿El verificador rechaza resultados incorrectos y acepta soluciones válidas? Revisá las corridas, no solo la nota.</p></div>
+<div class="file"><label class="kicker" for="file">Abrir informe JSON</label><input id="file" type="file" accept=".json,application/json" aria-describedby="local error"><p class="hint" id="local">Se lee en este navegador. No se sube ni ejecuta nada.</p><button type="button" id="reset">Volver a la muestra</button><p role="alert" class="error" id="error" hidden></p></div></section>
+<section class="rail" aria-labelledby="coverage"><div class="railhead"><p id="coverage" class="kicker"></p><p id="score"></p></div><div class="sprint" id="chart" aria-hidden="true"></div><div class="legend" id="legend"></div></section>
+<div class="body"><nav class="index" aria-label="Índice de tareas"><p class="kicker">01 / índice de tareas</p><div class="filter" aria-label="Filtro de tareas"><button type="button" data-filter="all" aria-pressed="true">Todas</button><button type="button" data-filter="attention" aria-pressed="false">Para revisar</button></div><div id="tasks"></div></nav><article class="detail" id="detail" aria-label="Evidencia de tarea"></article></div>
+<footer class="foot"><span>VerifAudit · lector local de informes v1 y v2</span><span>✓ Pasó · × Falló · ? Sin evidencia evaluable</span></footer><p class="sr" role="status" id="announce"></p>
+</main>
+<script>
+'use strict';
+const states={sana:['Sana','clean'],hallazgos:['Con hallazgos','finding'],no_evaluable:['No evaluable','unclear'],tarea_invalida:['Tarea inválida','invalid']};
+const opinions={verificador_debil:'Aceptó un resultado incorrecto',verificador_injusto:'Rechazó una solución válida',referencia_falla:'Falló la solución de referencia',entorno:'Resultados inestables',no_evaluable:'Evidencia insuficiente',revisar:'Requiere revisión',formato_invalido:'Formato inválido'};
+const labels={referencia:'Referencia',mutantes:'Control negativo',alternativas:'Alternativa válida'};
+const outcomes={pass:'Pasó',fail:'Falló',no_evaluable:'No evaluable',inestable:'Inestable'};
+const el=(id)=>document.getElementById(id);
+function add(p,tag,str,cls){const n=document.createElement(tag);if(str!==undefined)n.textContent=str;if(cls)n.className=cls;p.append(n);return n}
+const trial=(category,name,status,trials=[status,status,status])=>({category,name,status,trials,reason:''});
+const reference=()=>trial('referencia','resultado-base','pass');
+const candidates=(negative='fail',alternative='pass')=>[reference(),trial('mutantes','total-sin-redondear',negative),trial('alternativas','decimal',alternative),trial('alternativas','enteros-escalados','pass')];
+const demo={schema_version:2,summary:{total:5,evaluable:3,score:33,counts:{sana:1,hallazgos:2,no_evaluable:1,tarea_invalida:1}},tasks:[
+{task:'Redondeo de importes',status:'sana',candidates:candidates(),findings:[]},
+{task:'Total con descuentos',status:'hallazgos',findings:[{cause:'verificador_debil',category:'mutantes',name:'total-sin-redondear',detail:'El resultado incorrecto pasó las tres veces. Falta comparar el importe final con una referencia.'}],candidates:candidates('pass')},
+{task:'Prorrateo por ítem',status:'hallazgos',findings:[{cause:'verificador_injusto',category:'alternativas',name:'decimal',detail:'Una solución válida fue rechazada. El verificador exige una representación concreta en vez del valor equivalente.'}],candidates:candidates('fail','fail')},
+{task:'Conversión por lotes',status:'no_evaluable',findings:[{cause:'entorno',category:'mutantes',name:'total-sin-redondear',detail:'Control inestable simulado: las corridas devolvieron resultados distintos.'}],candidates:[...candidates().slice(0,1),trial('mutantes','total-sin-redondear','inestable',['pass','fail','fail']),...candidates().slice(2)]},
+{task:'Subtotal de referencia',status:'tarea_invalida',findings:[{cause:'referencia_falla',category:'referencia',name:'resultado-base',detail:'Falló la referencia; no se puede calificar al verificador con esta tarea.'}],candidates:[trial('referencia','resultado-base','fail'),...candidates().slice(1)]}
+]};
+let report=demo, selected=1, filter='all';
+const has=(o,k)=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(o,k);
+function validate(r){
+const ok=(x)=>{if(!x)throw Error('El archivo no coincide con un informe agregado de VerifAudit v1 o v2.')};
+const str=x=>typeof x==='string'&&x.length<=5000;
+ok(r&&[1,2].includes(r.schema_version)&&Array.isArray(r.tasks)&&r.tasks.length<=300);
+const counts=Object.fromEntries(Object.keys(states).map(s=>[s,0]));
+for(const t of r.tasks){
+ok(t&&str(t.task)&&t.task.length>0&&has(states,t.status)&&Array.isArray(t.findings)&&t.findings.length<=120);
+counts[t.status]++;
+ok(t.findings.every(f=>f&&[f.cause,f.category,f.name,f.detail].every(str)));
+if(has(t,'candidates'))ok(Array.isArray(t.candidates)&&t.candidates.length<=120&&t.candidates.every(c=>c&&str(c.category)&&str(c.name)&&str(c.reason)&&has(outcomes,c.status)&&Array.isArray(c.trials)&&c.trials.length>=1&&c.trials.length<=5&&c.trials.every(x=>['pass','fail','no_evaluable'].includes(x))&&(c.status==='no_evaluable'||c.status===(c.trials.includes('no_evaluable')?'no_evaluable':new Set(c.trials).size>1?'inestable':c.trials[0]))));
+}
+const n=counts.sana+counts.hallazgos,s=r.summary;
+ok(s&&s.counts&&s.total===r.tasks.length&&s.evaluable===n&&s.score===(n?Math.floor(100*counts.sana/n):null)&&Object.keys(counts).every(k=>counts[k]===s.counts[k]));
+return r;
+}
+function stats(){
+const s=report.summary;el('coverage').textContent=s.evaluable+' de '+s.total+' tareas evaluables';
+el('score').textContent=s.score===null?'Nota: N/D':'Nota: '+s.score+'/100 entre las evaluables';
+el('chart').replaceChildren();el('legend').replaceChildren();
+for(const [k,[label,cls]] of Object.entries(states)){
+const n=s.counts[k];if(n){const bar=add(el('chart'),'span',undefined,cls);bar.style.flexGrow=n;bar.style.flexBasis='0'}
+const item=add(el('legend'),'span',undefined,cls);add(item,'strong',String(n));item.append(' '+label);
+}}
+const attention=t=>t.status!=='sana'||t.findings.length>0;
+function render(focus=false){
+const entries=report.tasks.map((t,i)=>[t,i]).filter(([t])=>filter==='all'||attention(t));
+if(!entries.some(([,i])=>i===selected))selected=entries[0]?.[1]??-1;
+el('tasks').replaceChildren();let active;
+for(const [t,i] of entries){const b=add(el('tasks'),'button',undefined,'task');b.type='button';b.setAttribute('aria-pressed',String(i===selected));add(b,'span',String(i+1).padStart(2,'0'),'num');const txt=add(b,'span');add(txt,'strong',t.task);add(txt,'small',states[t.status][0]);b.onclick=()=>{selected=i;render(true)};if(i===selected)active=b;}
+if(!entries.length)add(el('tasks'),'p','No hay tareas en esta vista.','empty');
+const d=el('detail');d.replaceChildren();const t=report.tasks[selected];
+if(!t){add(d,'p','Sin evidencia para mostrar.','empty');el('announce').textContent='No hay tareas en esta vista.';return}
+const back=add(d,'button','↑ Volver al índice','return');back.type='button';back.onclick=()=>active?.focus();
+add(d,'p','02 / ficha '+String(selected+1).padStart(2,'0'),'kicker');
+const heading=add(d,'h2',t.task);heading.tabIndex=-1;add(d,'p',states[t.status][0],'flag '+states[t.status][1]);
+el('announce').textContent=t.task+': '+states[t.status][0];
+const fs=add(d,'ul',undefined,'evidence');
+if(!t.findings.length)add(fs,'li','No se registraron hallazgos en esta ficha.');
+for(const f of t.findings){const li=add(fs,'li');add(li,'strong',opinions[f.cause]||f.cause);if(f.name)add(li,'code',' · '+f.name);if(f.detail)add(li,'p',f.detail)}
+add(d,'p','Registro de corridas','kicker');
+if(!t.candidates?.length){add(d,'p','Este informe no incluye corridas por candidato para esta tarea.','empty');if(focus)heading.focus();return}
+const table=add(d,'table',undefined,'ledger');const header=add(add(table,'thead'),'tr');for(const v of ['Candidato','Corridas','Resultado'])add(header,'th',v).scope='col';
+const body=add(table,'tbody');
+for(const c of t.candidates){const row=add(body,'tr'),a=add(row,'td');add(a,'strong',c.name);add(a,'p',labels[c.category]||c.category,'hint');if(c.declared_equivalent===true)add(a,'p','Equivalencia declarada','hint');
+const cell=add(row,'td'), marks=add(cell,'div',undefined,'marks');
+c.trials.forEach((x,i)=>{const m=add(marks,'span',x==='pass'?'✓':x==='fail'?'×':'?',x==='pass'?'':x==='fail'?'fail':'unknown');m.setAttribute('aria-hidden','true');add(cell,'span','Corrida '+(i+1)+': '+outcomes[x]+'. ','sr')});
+const conflict=t.findings.some(f=>f.category===c.category&&f.name===c.name&&['verificador_debil','verificador_injusto','referencia_falla'].includes(f.cause));add(row,'td',outcomes[c.status]+(conflict?' · inesperado':''),conflict?'result bad':'result')}
+if(focus)heading.focus();
+}
+function resetFilter(){filter='all';for(const b of document.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',String(b.dataset.filter==='all'))}
+function use(r,label,i){report=r;el('source').textContent=label;selected=i;resetFilter();stats();render()}
+for(const b of document.querySelectorAll('[data-filter]'))b.onclick=()=>{filter=b.dataset.filter;for(const other of document.querySelectorAll('[data-filter]'))other.setAttribute('aria-pressed',String(other===b));render()};
+let ticket=0;
+el('file').onchange=async (e)=>{const f=e.target.files[0], req=++ticket;if(!f)return;try{if(f.size>2*1024*1024)throw Error('El informe supera 2 MiB.');const contents=await f.text();if(req!==ticket)return;let raw;try{raw=JSON.parse(contents)}catch{throw Error('El archivo no contiene JSON válido.')}const r=validate(raw);el('error').hidden=true;use(r,'Informe local · esquema '+r.schema_version,0)}catch(err){if(req!==ticket)return;el('error').textContent=err.message+' Se conserva el informe anterior.';el('error').hidden=false}};
+el('reset').onclick=()=>{++ticket;el('file').value='';el('error').hidden=true;use(demo,'Serie 01 · datos ficticios',1)};
+use(validate(demo),'Serie 01 · datos ficticios',1);
+</script></html>

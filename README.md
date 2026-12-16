@@ -26,6 +26,25 @@ local Linux sandbox, not a model, Docker or a remote runner. See requirements
 below. Development: install `pytest==9.2.0` in the test environment; run
 `python -m pytest -q`. GitHub Actions is configured for Python 3.11 and 3.15.
 
+## Review a test change before merging
+
+Did the new test catch the reported bug without rejecting a correct alternative?
+For a fast offline walkthrough, use the included before/after reports:
+
+~~~sh
+python -m verifaudit.review_packet fixtures/report_diff/baseline.json fixtures/report_diff/head.json --descriptor fixtures/report_diff/descriptor.json --formato html > mesa.html
+~~~
+
+The example exits **1** by design. Open the generated HTML to inspect the new
+risk and the loss of coverage separately. No browser data is uploaded; the
+comparison consumes reports rather than executing candidate code. Use
+`--formato md` for review notes or `--formato json` for automation.
+No regression in the pinned scope is not merge approval.
+
+- [Mesa de PR: workflow, exit codes and provenance limits](docs/MESA-DE-PR.md)
+- [Offline evidence viewer for aggregate reports](examples/mesa-de-evidencia.html)
+- [Example repository instructions for Codex review](docs/Codex-review-example/AGENTS.md)
+
 ## Task layout
 
 ```text
