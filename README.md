@@ -14,11 +14,12 @@ python -m verifaudit run tasks/ --out /path/to/existing/output/report.json
 
 - `check` validates the task layout without running candidate code. Exit 0
   means format valid; exit 2 means invalid or unavailable input.
-- `run` prints one JSON line per candidate. `audit` prints a JSON verdict and
-  findings. Inspect the verdict: exit 0 means the report was emitted, not that
-  the verifier was healthy.
-- `run --out` writes JSON and Markdown reports outside the input tree. Use an
-  existing output directory and unused output names to preserve older reports.
+- `audit` emits one JSON verdict with findings. Exit 0 means the verdict was
+  emitted; read `status` to see what the audit found.
+- `run` emits one JSON line per candidate. With `--out`, it writes aggregate
+  JSON and Markdown reports instead. Exit 0 means results were emitted or
+  written, not that the verifier was healthy. Use an existing output directory
+  outside the input tree and unused names to preserve older reports.
 
 Format validation has no third-party dependencies. Candidate execution uses a
 local Linux sandbox, not a model, Docker or a remote runner. See requirements
@@ -88,11 +89,12 @@ The output does not assign a numeric score. Fixtures in
 python -m verifaudit run tasks/ --out informe.json
 ```
 
-This writes `informe.json` (schema version 1) and `informe.md` to an existing
-output directory outside the input tree. Reusing the same output name
-replaces both report files. Report mode takes a single task or the immediate
-task directories in a collection. Without `--out`, the existing single-task
-command still prints one JSON line per candidate.
+This writes `informe.json` (schema version 2, with three repetitions per
+candidate by default) and `informe.md` to an existing output directory
+outside the input tree. Add `--repeticiones 1` for legacy schema version 1.
+Reusing the same output name replaces both report files. Report mode takes
+a single task or the immediate task directories in a collection. Without
+`--out`, the single-task command prints one JSON line per candidate.
 
 The score is the percentage of healthy verifiers among fully evaluable
 tasks, rounded down to a whole number. A valid task with findings counts

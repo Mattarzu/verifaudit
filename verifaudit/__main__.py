@@ -1,4 +1,4 @@
-"""Check the layout of a synthetic VerifAudit task without executing it."""
+"""Check, run or audit synthetic VerifAudit tasks offline."""
 from __future__ import annotations
 
 import argparse
@@ -139,16 +139,35 @@ def check(root: Path) -> tuple[str, int, int]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("check").add_argument("task", type=Path)
-    run = sub.add_parser("run")
-    run.add_argument("task", type=Path)
+    check_summary = "Validate the task layout without executing candidates."
+    run_summary = "Emit candidate results as JSON lines or write aggregate reports."
+    audit_summary = "Emit a JSON verdict and findings for one task."
+    check_parser = sub.add_parser(
+        "check", help=check_summary, description=check_summary,
+        epilog="Exit 0 means the layout is valid; exit 2 means invalid or unavailable input.",
+    )
+    check_parser.add_argument("task", type=Path, help="Path to one task directory.")
+    run = sub.add_parser(
+        "run", help=run_summary, description=run_summary,
+        epilog="Exit 0 means results were emitted or written, not that the verifier was healthy.",
+    )
+    run.add_argument("task", type=Path, help="Task directory, or a task collection with --out.")
     run.add_argument("--timeout", type=float, default=15.0)
-    run.add_argument("--out", type=Path, help="genera informes JSON y Markdown")
-    audit = sub.add_parser("audit")
-    audit.add_argument("task", type=Path)
+    run.add_argument(
+        "--out", type=Path,
+        help="Write JSON and Markdown to an existing directory outside the input tree.",
+    )
+    audit = sub.add_parser(
+        "audit", help=audit_summary, description=audit_summary,
+        epilog="Exit 0 means a verdict was emitted; read its status for the audit result.",
+    )
+    audit.add_argument("task", type=Path, help="Path to one task directory.")
     audit.add_argument("--timeout", type=float, default=15.0)
     for command in (run, audit):
-        command.add_argument("--repeticiones", type=int, choices=range(1, 6), default=3)
+        command.add_argument(
+            "--repeticiones", type=int, choices=range(1, 6), default=3,
+            help="Independent runs per candidate (default: %(default)s).",
+        )
     args = parser.parse_args(argv)
     if args.command == "audit":
         from verifaudit.audit import audit_task
