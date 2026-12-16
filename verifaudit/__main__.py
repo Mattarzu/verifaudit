@@ -149,7 +149,11 @@ def main(argv: list[str] | None = None) -> int:
     audit.add_argument("--timeout", type=float, default=15.0)
     for command in (run, audit):
         command.add_argument("--repeticiones", type=int, choices=range(1, 6), default=3)
+    from verifaudit.performance.cli import add_command, run as run_performance
+    add_command(sub)
     args = parser.parse_args(argv)
+    if args.command == "perf":
+        return run_performance(args)
     if args.command == "audit":
         from verifaudit.audit import audit_task
         try:
