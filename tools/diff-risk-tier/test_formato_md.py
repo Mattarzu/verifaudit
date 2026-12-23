@@ -59,6 +59,7 @@ class FormatoMarkdownTest(unittest.TestCase):
         self.assertEqual((code, err), (1, b""))
         data = json.loads(self.run_cli(MIXED)[1])
         md = out.decode()
+        self.assertEqual(md.splitlines()[0], "# Nivel de revisión sugerido por rutas (datos sintéticos)")
         self.assertIn(f"Estado: {data['status']}\nNivel global: {data['tier']}", md)
         for tier, count in data["counts"].items():
             self.assertIn(f"- {tier}: {count}\n", md)
@@ -75,6 +76,7 @@ class FormatoMarkdownTest(unittest.TestCase):
         self.assertIn(f"| {chr(96)}{label}{chr(96)} | low | documentation_fixture_or_test |", out.decode())
         rc, out, err = self.run_cli(*MD, self.fixture("empty", b""))
         self.assertEqual((rc, err), (3, b""))
+        self.assertEqual(out.decode().splitlines()[0], "# Nivel de revisión sugerido por rutas (datos sintéticos)")
         self.assertIn("Estado: EMPTY\nNivel global: null", out.decode())
         self.assertIn("Sin rutas", out.decode())
         self.assertNotIn("| ruta |", out.decode())
