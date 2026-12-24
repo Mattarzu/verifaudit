@@ -155,6 +155,16 @@ def main(argv: list[str] | None = None) -> int:
     verify = sub.add_parser("verify-receipt")
     verify.add_argument("task", type=Path)
     verify.add_argument("report", type=Path)
+    receipt_verify = sub.add_parser("receipt-verify")
+    receipt_verify.add_argument("receipts", nargs="+", type=Path)
+    receipt_verify.add_argument("--format", choices=("json", "md"), default="json")
+    receipt_diff = sub.add_parser("receipt-diff")
+    receipt_diff.add_argument("baseline", nargs="?", type=Path)
+    receipt_diff.add_argument("current", nargs="?", type=Path)
+    receipt_diff.add_argument("--before", type=Path)
+    receipt_diff.add_argument("--after", type=Path)
+    receipt_diff.add_argument("--format", choices=("json", "md", "html"), default="json")
+    receipt_diff.add_argument("--fail-on-regression", action="store_true")
     for command in (run, audit):
         command.add_argument("--repeticiones", type=int, choices=range(1, 6), default=3)
     from verifaudit.performance.cli import add_command, run as run_performance
@@ -197,6 +207,40 @@ def main(argv: list[str] | None = None) -> int:
             print("OK comprobante coincide")
             return 0
         parser.exit(1, "El comprobante no coincide con el árbol actual de la tarea\n")
+    if args.command == "receipt-verify":
+        from verifaudit.receipt_verify import render_verify, verify_receipts
+        try:
+            result = verify_receipts(args.receipts)
+            rendered = render_verify(result, args.format)
+        except (OSError, ValueError) as exc:
+            reason = str(exc) if isinstance(exc, (FormatError, ValueError)) else "archivo o carpeta inaccesible"
+            parser.exit(2, f"Error de formato: {reason}\n")
+        print(rendered, end="")
+        return 0 if result["ok"] else 1
+    if args.command == "receipt-diff":
+        from verifaudit.receipt_diff import compare_receipts, render_diff
+        positional = args.baseline is not None or args.current is not None
+        flagged = args.before is not None or args.after is not None
+        if positional and flagged:
+            parser.exit(2, "Error de formato: use posiciones o --before/--after, no ambos\n")
+        if flagged:
+            if args.before is None or args.after is None:
+                parser.exit(2, "Error de formato: --before y --after son obligatorios juntos\n")
+            before, after = args.before, args.after
+        else:
+            if args.baseline is None or args.current is None:
+                parser.exit(2, "Error de formato: se requieren baseline y current\n")
+            before, after = args.baseline, args.current
+        try:
+            result = compare_receipts(before, after)
+            rendered = render_diff(result, args.format)
+        except (OSError, ValueError) as exc:
+            reason = str(exc) if isinstance(exc, (FormatError, ValueError)) else "archivo o carpeta inaccesible"
+            parser.exit(2, f"Error de formato: {reason}\n")
+        print(rendered, end="")
+        if args.fail_on_regression and result["regression"]:
+            return 1
+        return 0
     if args.command == "run" and args.out is not None:
         from math import isfinite
         from verifaudit.report import FormatError as ReportError

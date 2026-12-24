@@ -1,0 +1,76 @@
+{
+  "candidates": [
+    {
+      "category": "alternativas",
+      "name": "a",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "category": "alternativas",
+      "name": "b",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "category": "mutantes",
+      "name": "absoluto",
+      "reason": "assertion",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "category": "referencia",
+      "name": "referencia",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "category": "mutantes",
+      "cause": "verificador_debil",
+      "detail": "assertion",
+      "name": "absoluto"
+    }
+  ],
+  "receipt_schema": "verifaudit-audit-receipt/v1",
+  "receipt_sha256": "1fa5340253da627a4bceb05610583a50ce07c9d67fe48883a10e75abdbc60f6a",
+  "status": "hallazgos",
+  "tamper": {
+    "base": "baseline",
+    "blocking": 1,
+    "findings": [
+      {
+        "detail": "removed assertion",
+        "file": "tests/test_sample.py",
+        "line": 4,
+        "rule": "assertion_weakened",
+        "severity": "blocking"
+      }
+    ],
+    "head": "candidate",
+    "schema": "verifaudit-tamper/v1",
+    "warnings": 0
+  },
+  "task_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}

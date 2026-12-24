@@ -85,17 +85,8 @@ def _string(value: object, *, nonempty: bool = True) -> bool:
     return True
 
 
-def load_tamper_report(path: Path) -> dict:
+def validate_tamper_payload(data: object) -> dict:
     """Reject unknown fields, invalid types, and inconsistent totals; sort rows."""
-    try:
-        data = json.loads(_read_regular(path).decode("utf-8"),
-                          object_pairs_hook=_unique, parse_constant=_reject_constant)
-    except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
-        raise FormatError("tamper: informe JSON inválido") from exc
-    except ValueError as exc:
-        if isinstance(exc, FormatError):
-            raise
-        raise FormatError("tamper: informe JSON inválido") from exc
     if not isinstance(data, dict) or set(data) != _FIELDS or data["schema"] != SCHEMA:
         raise FormatError("tamper: esquema o campos del informe inválidos")
     if not _string(data["base"]) or not _string(data["head"]):
@@ -116,3 +107,17 @@ def load_tamper_report(path: Path) -> dict:
         if type(data[key]) is not int or data[key] != sum(r["severity"] == severity for r in rows):
             raise FormatError("tamper: conteos no coinciden con hallazgos")
     return {**data, "findings": sorted(rows, key=lambda row: tuple(row[key] for key in _SORT_FIELDS))}
+
+
+def load_tamper_report(path: Path) -> dict:
+    """Reject unknown fields, invalid types, and inconsistent totals; sort rows."""
+    try:
+        data = json.loads(_read_regular(path).decode("utf-8"),
+                          object_pairs_hook=_unique, parse_constant=_reject_constant)
+    except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
+        raise FormatError("tamper: informe JSON inválido") from exc
+    except ValueError as exc:
+        if isinstance(exc, FormatError):
+            raise
+        raise FormatError("tamper: informe JSON inválido") from exc
+    return validate_tamper_payload(data)

@@ -1,0 +1,76 @@
+{
+  "candidates": [
+    {
+      "category": "alternativas",
+      "name": "a",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "category": "alternativas",
+      "name": "b",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "category": "mutantes",
+      "name": "absoluto",
+      "reason": "assertion",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "category": "referencia",
+      "name": "referencia",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "category": "mutantes",
+      "cause": "verificador_debil",
+      "detail": "assertion",
+      "name": "absoluto"
+    }
+  ],
+  "receipt_schema": "verifaudit-audit-receipt/v1",
+  "receipt_sha256": "35b0efb8d875b0fb2836fa774057d2a4afc648c317db8410c0c05674b18e3c57",
+  "status": "hallazgos",
+  "tamper": {
+    "base": "baseline",
+    "blocking": 0,
+    "findings": [
+      {
+        "detail": "expected value changed",
+        "file": "tests/test_sample.py",
+        "line": 8,
+        "rule": "expected_changed",
+        "severity": "warning"
+      }
+    ],
+    "head": "candidate",
+    "schema": "verifaudit-tamper/v1",
+    "warnings": 1
+  },
+  "task_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
