@@ -1,0 +1,16 @@
+{
+  "base": "baseline",
+  "blocking": 0,
+  "findings": [
+    {
+      "detail": "example",
+      "file": "tests/a.py",
+      "line": 1,
+      "rule": "rule",
+      "severity": "unknown"
+    }
+  ],
+  "head": "candidate",
+  "schema": "verifaudit-tamper/v1",
+  "warnings": 0
+}

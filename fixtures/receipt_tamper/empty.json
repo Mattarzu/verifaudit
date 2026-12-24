@@ -1,0 +1,8 @@
+{
+  "base": "baseline",
+  "blocking": 0,
+  "findings": [],
+  "head": "candidate",
+  "schema": "verifaudit-tamper/v1",
+  "warnings": 0
+}

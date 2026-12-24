@@ -22,6 +22,18 @@ python -m verifaudit tamper BASE HEAD --repo .
   default; `--format html` writes a self-contained offline report. Inspect the
   verdict: exit 0 means the report was emitted, not that the verifier was
   healthy.
+- `audit --tamper-report REPORT.json` optionally attaches a previously generated
+  `verifaudit-tamper/v1` report. For example:
+  `python -m verifaudit audit tasks/t01 --format html --tamper-report tamper.json`.
+  The report must be a regular UTF-8 JSON file of at most 1 MiB; symbolic links,
+  parent traversal, duplicate or unknown fields, invalid types, severities and
+  contradictory counts are rejected. Invalid input exits 2 with stderr only,
+  before auditing the task. With `--format json` the evidence is a new `tamper`
+  field; without the option both output formats are unchanged. Tamper evidence
+  is supplied by the caller; it does not authenticate refs, alter the audit
+  verdict or contribute to `task_sha256`. `verify-receipt` verifies the task
+  tree, not the attached evidence. Generate the report separately using
+  `verifaudit tamper BASE HEAD --repo . --format json`.
 - `verify-receipt` recomputes the task digest offline. Exit 0 means the
   `report.json` matches the current tree; exit 1 means the tree or digest
   changed; exit 2 means invalid input.

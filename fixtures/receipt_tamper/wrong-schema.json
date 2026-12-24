@@ -1,0 +1,30 @@
+{
+  "base": "baseline",
+  "blocking": 2,
+  "findings": [
+    {
+      "detail": "review",
+      "file": "tests/z.py",
+      "line": 4,
+      "rule": "warning_rule",
+      "severity": "warning"
+    },
+    {
+      "detail": "later",
+      "file": "tests/a.py",
+      "line": 9,
+      "rule": "assertion_weakened",
+      "severity": "blocking"
+    },
+    {
+      "detail": "earlier",
+      "file": "tests/a.py",
+      "line": 2,
+      "rule": "test_removed_or_disabled",
+      "severity": "blocking"
+    }
+  ],
+  "head": "candidate",
+  "schema": "unknown",
+  "warnings": 1
+}
