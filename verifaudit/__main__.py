@@ -140,6 +140,12 @@ def check(root: Path) -> tuple[str, int, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Keep the existing parser (including its help and error bytes) unchanged.
+    import sys
+    actual = sys.argv[1:] if argv is None else argv
+    if actual and actual[0] == "receipt-bundle":
+        from verifaudit.receipt_bundle import main as bundle_main
+        return bundle_main(actual[1:])
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check").add_argument("task", type=Path)

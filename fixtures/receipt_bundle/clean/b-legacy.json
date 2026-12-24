@@ -1,0 +1,52 @@
+{
+  "candidates": [
+    {
+      "category": "alternativas",
+      "name": "a",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "category": "alternativas",
+      "name": "b",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "category": "mutantes",
+      "name": "absoluto",
+      "reason": "assertion",
+      "status": "fail",
+      "trials": [
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "category": "referencia",
+      "name": "referencia",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    }
+  ],
+  "findings": [],
+  "receipt_schema": "verifaudit-audit-receipt/v1",
+  "status": "sana",
+  "task_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

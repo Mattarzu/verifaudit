@@ -13,6 +13,7 @@ python -m verifaudit audit tasks/t01 --format html > audit.html
 python -m verifaudit verify-receipt tasks/t01 report.json
 python -m verifaudit receipt-verify report.json --format json
 python -m verifaudit receipt-diff baseline.json current.json --format md
+python -m verifaudit receipt-bundle fixtures/receipt_bundle/clean --format html
 python -m verifaudit run tasks/ --out /path/to/existing/output/report.json
 python -m verifaudit tamper BASE HEAD --repo .
 ~~~
@@ -64,6 +65,27 @@ python -m verifaudit tamper BASE HEAD --repo .
   exist. With `--fail-on-regression`, exit 1 means at least one regression
   and exit 0 means none. Exit 2 means invalid, symlink or oversized input.
   Schema: `verifaudit-receipt-diff/v1`.
+- `receipt-bundle DIRECTORY [--format json|md|html]` audits immediate `*.json`
+  entries (case-sensitive, no recursion) in UTF-8 filename order, reusing
+  `receipt-verify`'s strict reader and verifier. Limits: 128 receipts, 4096
+  directory entries, 1 MiB per receipt. The directory and its ancestors must
+  not be symlinks; symlink or nonregular JSON entries are invalid. JSON reports
+  `verifaudit-receipt-bundle/v1`, `ok`, counts and per-receipt relative names,
+  verification status, hashes, declared-digest presence, and blocking count.
+  Categories are `valid_clean`, `failed_integrity`, `blocking_tamper` and
+  `invalid_input`. Legacy receipts without a declared digest remain valid under
+  the existing verifier (not authenticated); digest mismatches and integrity
+  inconsistencies take precedence over tamper classification. No receipt
+  contents, host paths or wall-clock timestamps are exported; receipt filenames
+  should be non-sensitive. Markdown escapes table/control characters; HTML is
+  standalone and contains no script or external resources. Exit 0 means a
+  nonempty all-clean batch, 1 integrity/tamper failure, 2 invalid input (including
+  empty batch, invalid member, unreadable directory or exceeded limits). Invalid
+  members appear in the report; invalid directory/limit errors use stderr only.
+  Input error takes precedence over integrity failures. This does not authenticate
+  producers or provide an atomic snapshot against concurrent writers; use a
+  stable directory. No writes, network, or task execution. The new command has
+  its own `--help` to preserve legacy CLI help/error bytes.
 - `run --out` writes JSON and Markdown reports outside the input tree. Use an
   existing output directory and unused output names to preserve older reports.
 - `tamper BASE HEAD` compares two git refs and reports weakened tests without
