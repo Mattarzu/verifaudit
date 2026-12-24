@@ -146,6 +146,9 @@ def main(argv: list[str] | None = None) -> int:
     if actual and actual[0] == "receipt-bundle":
         from verifaudit.receipt_bundle import main as bundle_main
         return bundle_main(actual[1:])
+    if actual and actual[0] == "session-verify":
+        from verifaudit.session_verify import main as session_verify_main
+        return session_verify_main(actual[1:])
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check").add_argument("task", type=Path)

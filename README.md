@@ -14,6 +14,7 @@ python -m verifaudit verify-receipt tasks/t01 report.json
 python -m verifaudit receipt-verify report.json --format json
 python -m verifaudit receipt-diff baseline.json current.json --format md
 python -m verifaudit receipt-bundle fixtures/receipt_bundle/clean --format html
+python -m verifaudit session-verify fixtures/session_verify/claude-code-verified.jsonl --format json
 python -m verifaudit run tasks/ --out /path/to/existing/output/report.json
 python -m verifaudit tamper BASE HEAD --repo .
 ~~~
@@ -86,6 +87,19 @@ python -m verifaudit tamper BASE HEAD --repo .
   producers or provide an atomic snapshot against concurrent writers; use a
   stable directory. No writes, network, or task execution. The new command has
   its own `--help` to preserve legacy CLI help/error bytes.
+- `session-verify PATH [--format json|md|html] [--harness auto|claude-code|codex] [--out FILE]`
+  audits Claude Code or Codex JSONL session logs offline, without network or a
+  model. `PATH` may be one `.jsonl` file or a directory of `.jsonl` files walked
+  in relative-path order. Symbolic links, missing paths, `..` traversal and
+  unrecoverable malformed JSONL exit 2. The command extracts test runs, file
+  edits and assistant claims such as "all tests pass" or "done", then labels
+  each claim `verified`, `stale`, `unbacked` or `contradicted`. Test files that
+  were skipped, deleted or had assertions removed are reported with the same
+  weakening rules as `tamper`. JSON uses schema `verifaudit-session-verify/v1`.
+  Markdown escapes table breaks; HTML is offline, escaped, and contains no
+  scripts. Exit 0 means every claim is verified and there are no tamper
+  findings; exit 1 means a stale, unbacked or contradicted claim, or tamper;
+  exit 2 means invalid input.
 - `run --out` writes JSON and Markdown reports outside the input tree. Use an
   existing output directory and unused output names to preserve older reports.
 - `tamper BASE HEAD` compares two git refs and reports weakened tests without
