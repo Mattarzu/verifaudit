@@ -116,6 +116,56 @@ local Linux sandbox, not a model, Docker or a remote runner. See requirements
 below. Development: install `pytest==9.2.0` in the test environment; run
 `python -m pytest -q`. GitHub Actions is configured for Python 3.11 and 3.15.
 
+
+### Git cross-check for session receipts
+
+```sh
+python -m verifaudit session-verify session.jsonl --git-repo project --format json
+python -m verifaudit session-verify session.jsonl --git-repo project --format md
+python -m verifaudit session-verify session.jsonl --git-repo project --format html
+```
+
+This optional mode reads a **stable, ordinary SHA-1 Git repository root** and
+cross-checks HEAD, index entries and current raw file contents (read-only Git
+plumbing equivalent to a conservative status/diff). Staged, unstaged and
+nonignored untracked paths appear as sorted relative paths in
+`git_crosscheck.dirty`, with separate index/worktree classifications.
+All changes (including configuration or documentation) conservatively
+invalidate previously `verified` claims to `stale`: Git alone cannot prove
+the date of the edits, nor that HEAD or a clean checkout matches the files
+that a session's logged test run actually used. No tests are run in the
+examined repository; no PASS is an independently reproduced test receipt.
+
+For test paths, the existing static tamper analyzer and session heuristics
+compare HEAD to changed index/worktree versions, including newly added and
+deleted tests. Findings in `git_crosscheck.tamper_findings` are metadata
+only (path, version, line, rule, severity). The summary tamper count includes
+Git findings, while `tamper_events` remains the original JSONL evidence.
+Git source contents are not included in the cross-check. JSON, Markdown and
+HTML reports are deterministic and Git markup is escaped. Relative filenames
+may be visible, so audit only directories whose names may be disclosed.
+
+Git is invoked with a sanitized environment, optional index locks disabled,
+no hooks, no fsmonitor, no filter execution, no external diff/textconv, no
+lazy fetching or allowed network transports. The implementation fails closed
+on nonregular files, root/ancestor/internal symlinks, external `.git` files,
+linked/common Git directories, alternate object stores, partial or unsupported
+repository features, unmerged indexes, gitlinks, unsafe config includes/filters,
+invalid UTF-8 test contents and bounds exceeded. Limits: 32,768 paths, 100,000
+Git metadata entries, 16 MiB per regular file, 1 MiB per analyzed test blob,
+256 MiB aggregate read and 8 MiB command output; Git command timeout 10 s,
+inspection budget 60 s. Raw hashes may mark clean-filter/line-ending changes
+dirty; no normalization is used. Concurrent mutation is not an atomic
+snapshot; HEAD/index/untracked set are checked again, and file identity is
+checked during reads. Supply quiescent repositories. Ignored untracked files
+and commits before HEAD are not examined.
+
+Exit 0 means a clean inspected tree and all existing session checks pass;
+exit 1 means dirtiness, tamper, or a session problem; exit 2 means invalid or
+unsupported input (stderr only). With `--out`, Git mode only writes a **new**
+file outside the examined repository. No-flag output and help remain unchanged;
+run `session-verify --git-repo . --help` for the extended options.
+
 ## Diagnose an SQLite change
 
 Run `python -m verifaudit perf --format html > diagnostic.html` and open the
