@@ -9,6 +9,9 @@ import stat
 import tomllib
 from pathlib import Path
 
+from verifaudit.tamper import add_command as add_tamper_command
+from verifaudit.tamper import run_command as run_tamper
+
 MAX_BYTES = 1_048_576
 AREAS = {"base", "referencia", "tests", "mutantes", "alternativas"}
 IDENT = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}")
@@ -155,7 +158,10 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--repeticiones", type=int, choices=range(1, 6), default=3)
     from verifaudit.performance.cli import add_command, run as run_performance
     add_command(sub)
+    add_tamper_command(sub)
     args = parser.parse_args(argv)
+    if args.command == "tamper":
+        return run_tamper(args)
     if args.command == "perf":
         return run_performance(args)
     if args.command == "audit":

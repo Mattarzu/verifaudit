@@ -12,6 +12,7 @@ python -m verifaudit audit tasks/t01
 python -m verifaudit audit tasks/t01 --format html > audit.html
 python -m verifaudit verify-receipt tasks/t01 report.json
 python -m verifaudit run tasks/ --out /path/to/existing/output/report.json
+python -m verifaudit tamper BASE HEAD --repo .
 ~~~
 
 - `check` validates the task layout without running candidate code. Exit 0
@@ -26,6 +27,14 @@ python -m verifaudit run tasks/ --out /path/to/existing/output/report.json
   changed; exit 2 means invalid input.
 - `run --out` writes JSON and Markdown reports outside the input tree. Use an
   existing output directory and unused output names to preserve older reports.
+- `tamper BASE HEAD` compares two git refs and reports weakened tests without
+  executing the audited code. `--format json` is the default; `--format markdown`
+  prints a table. `--repo` defaults to `.`. Exit 0 means no blocking findings
+  (warnings are allowed), exit 1 means at least one blocking finding, and exit 2
+  means invalid arguments or refs. Blocking rules cover exact assertions replaced
+  by generic truth or removed, deleted or disabled tests, pytest selection that
+  collects fewer tests, and new `except` handlers that swallow errors. A changed
+  expected value is reported only as a warning.
 
 Format validation has no third-party dependencies. Candidate execution uses a
 local Linux sandbox, not a model, Docker or a remote runner. See requirements
