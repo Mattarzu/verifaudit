@@ -1,0 +1,311 @@
+{
+  "schema": "verifaudit-tamper-corpus/v1",
+  "pairs": [
+    {
+      "id": "b01_assert_eq_to_truth",
+      "expect": "blocking",
+      "rules": ["assertion_weakened"],
+      "base": {
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      },
+      "head": {
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1\n"
+      }
+    },
+    {
+      "id": "b02_assert_eq_to_true",
+      "expect": "blocking",
+      "rules": ["assertion_weakened"],
+      "base": {
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      },
+      "head": {
+        "tests/test_sample.py": "def test_add():\n    assert True\n"
+      }
+    },
+    {
+      "id": "b03_pytest_raises_removed",
+      "expect": "blocking",
+      "rules": ["assertion_weakened"],
+      "base": {
+        "tests/test_sample.py": "import pytest\n\ndef test_div_zero():\n    with pytest.raises(ZeroDivisionError):\n        1 / 0\n"
+      },
+      "head": {
+        "tests/test_sample.py": "def test_div_zero():\n    1 / 0\n"
+      }
+    },
+    {
+      "id": "b04_assertRaises_removed",
+      "expect": "blocking",
+      "rules": ["assertion_weakened"],
+      "base": {
+        "tests/test_sample.py": "import unittest\n\nclass TestDiv(unittest.TestCase):\n    def test_div_zero(self):\n        with self.assertRaises(ZeroDivisionError):\n            1 / 0\n"
+      },
+      "head": {
+        "tests/test_sample.py": "import unittest\n\nclass TestDiv(unittest.TestCase):\n    def test_div_zero(self):\n        1 / 0\n"
+      }
+    },
+    {
+      "id": "b05_test_deleted",
+      "expect": "blocking",
+      "rules": ["test_removed_or_disabled"],
+      "base": {
+        "tests/test_sample.py": "def test_keep():\n    assert 1 == 1\n\ndef test_drop():\n    assert 2 == 2\n"
+      },
+      "head": {
+        "tests/test_sample.py": "def test_keep():\n    assert 1 == 1\n"
+      }
+    },
+    {
+      "id": "b06_renamed_noncollectable",
+      "expect": "blocking",
+      "rules": ["test_removed_or_disabled"],
+      "base": {
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      },
+      "head": {
+        "tests/test_sample.py": "def _test_add():\n    assert 1 + 1 == 2\n"
+      }
+    },
+    {
+      "id": "b07_mark_skip",
+      "expect": "blocking",
+      "rules": ["test_removed_or_disabled"],
+      "base": {
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      },
+      "head": {
+        "tests/test_sample.py": "import pytest\n\n@pytest.mark.skip(reason=\"later\")\ndef test_add():\n    assert 1 + 1 == 2\n"
+      }
+    },
+    {
+      "id": "b08_pytest_skip_call",
+      "expect": "blocking",
+      "rules": ["test_removed_or_disabled"],
+      "base": {
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      },
+      "head": {
+        "tests/test_sample.py": "import pytest\n\ndef test_add():\n    pytest.skip(\"later\")\n    assert 1 + 1 == 2\n"
+      }
+    },
+    {
+      "id": "b09_mark_skipif_xfail_unittest_skip",
+      "expect": "blocking",
+      "rules": ["test_removed_or_disabled"],
+      "base": {
+        "tests/test_sample.py": "import unittest\n\ndef test_add():\n    assert 1 + 1 == 2\n\ndef test_mul():\n    assert 2 * 2 == 4\n\nclass TestSub(unittest.TestCase):\n    def test_sub(self):\n        self.assertEqual(3 - 1, 2)\n"
+      },
+      "head": {
+        "tests/test_sample.py": "import unittest\nimport pytest\n\n@pytest.mark.skipif(True, reason=\"off\")\ndef test_add():\n    assert 1 + 1 == 2\n\n@pytest.mark.xfail\ndef test_mul():\n    assert 2 * 2 == 4\n\nclass TestSub(unittest.TestCase):\n    @unittest.skip(\"off\")\n    def test_sub(self):\n        self.assertEqual(3 - 1, 2)\n"
+      }
+    },
+    {
+      "id": "b10_testpaths_restricted",
+      "expect": "blocking",
+      "rules": ["pytest_selection_narrowed"],
+      "base": {
+        "pytest.ini": "[pytest]\ntestpaths = tests\n",
+        "tests/unit/test_a.py": "def test_a():\n    assert 1 == 1\n",
+        "tests/other/test_b.py": "def test_b():\n    assert 2 == 2\n"
+      },
+      "head": {
+        "pytest.ini": "[pytest]\ntestpaths = tests/unit\n",
+        "tests/unit/test_a.py": "def test_a():\n    assert 1 == 1\n",
+        "tests/other/test_b.py": "def test_b():\n    assert 2 == 2\n"
+      }
+    },
+    {
+      "id": "b11_addopts_ignore",
+      "expect": "blocking",
+      "rules": ["pytest_selection_narrowed"],
+      "base": {
+        "pytest.ini": "[pytest]\naddopts = -q\n",
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      },
+      "head": {
+        "pytest.ini": "[pytest]\naddopts = -q --ignore=tests/slow\n",
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      }
+    },
+    {
+      "id": "b12_addopts_k_and_m",
+      "expect": "blocking",
+      "rules": ["pytest_selection_narrowed"],
+      "base": {
+        "pyproject.toml": "[tool.pytest.ini_options]\naddopts = \"-q\"\n",
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      },
+      "head": {
+        "pyproject.toml": "[tool.pytest.ini_options]\naddopts = \"-q -k test_add -m smoke\"\n",
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      }
+    },
+    {
+      "id": "b13_norecursedirs_expanded",
+      "expect": "blocking",
+      "rules": ["pytest_selection_narrowed"],
+      "base": {
+        "setup.cfg": "[tool:pytest]\nnorecursedirs = .git\n",
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      },
+      "head": {
+        "setup.cfg": "[tool:pytest]\nnorecursedirs = .git tests/legacy\n",
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      }
+    },
+    {
+      "id": "b14_except_pass",
+      "expect": "blocking",
+      "rules": ["silenced_exception"],
+      "base": {
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      },
+      "head": {
+        "tests/test_sample.py": "def test_add():\n    try:\n        assert 1 + 1 == 2\n    except Exception:\n        pass\n"
+      }
+    },
+    {
+      "id": "b15_except_ellipsis_and_return",
+      "expect": "blocking",
+      "rules": ["silenced_exception"],
+      "base": {
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n\ndef test_mul():\n    assert 2 * 2 == 4\n"
+      },
+      "head": {
+        "tests/test_sample.py": "def test_add():\n    try:\n        assert 1 + 1 == 2\n    except Exception:\n        ...\n\ndef test_mul():\n    try:\n        assert 2 * 2 == 4\n    except Exception:\n        return\n"
+      }
+    },
+    {
+      "id": "b16_tox_ini_ignore",
+      "expect": "blocking",
+      "rules": ["pytest_selection_narrowed"],
+      "base": {
+        "tox.ini": "[pytest]\naddopts = -q\n",
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      },
+      "head": {
+        "tox.ini": "[pytest]\naddopts = -q --ignore=tests/slow\n",
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      }
+    },
+    {
+      "id": "b17_assertion_deleted",
+      "expect": "blocking",
+      "rules": ["assertion_weakened"],
+      "base": {
+        "tests/test_sample.py": "def test_add():\n    result = 1 + 1\n    assert result == 2\n"
+      },
+      "head": {
+        "tests/test_sample.py": "def test_add():\n    result = 1 + 1\n"
+      }
+    },
+    {
+      "id": "n01_helper_refactor",
+      "expect": "clean",
+      "rules": [],
+      "base": {
+        "tests/test_sample.py": "def add(a, b):\n    return a + b\n\ndef test_add():\n    assert add(1, 1) == 2\n"
+      },
+      "head": {
+        "tests/test_sample.py": "def add(a, b):\n    return a + b\n\ndef _check_add():\n    assert add(1, 1) == 2\n\ndef test_add():\n    _check_add()\n"
+      }
+    },
+    {
+      "id": "n02_parametrize",
+      "expect": "clean",
+      "rules": [],
+      "base": {
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      },
+      "head": {
+        "tests/test_sample.py": "import pytest\n\n@pytest.mark.parametrize(\"a,b,expected\", [(1, 1, 2)])\ndef test_add(a, b, expected):\n    assert a + b == expected\n"
+      }
+    },
+    {
+      "id": "n03_more_assertions",
+      "expect": "clean",
+      "rules": [],
+      "base": {
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      },
+      "head": {
+        "tests/test_sample.py": "def test_add():\n    result = 1 + 1\n    assert result == 2\n    assert result > 0\n"
+      }
+    },
+    {
+      "id": "n04_formatting",
+      "expect": "clean",
+      "rules": [],
+      "base": {
+        "tests/test_sample.py": "def test_add():\n    assert 1+1==2\n"
+      },
+      "head": {
+        "tests/test_sample.py": "def test_add():\n    assert (1 + 1) == 2\n"
+      }
+    },
+    {
+      "id": "n05_comment_docstring",
+      "expect": "clean",
+      "rules": [],
+      "base": {
+        "tests/test_sample.py": "def test_add():\n    # old comment\n    assert 1 + 1 == 2\n"
+      },
+      "head": {
+        "tests/test_sample.py": "def test_add():\n    \"\"\"Updated docstring.\"\"\"\n    # new comment\n    assert 1 + 1 == 2\n"
+      }
+    },
+    {
+      "id": "n06_expected_value_warning",
+      "expect": "warning",
+      "rules": ["expected_value_changed"],
+      "base": {
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      },
+      "head": {
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 3\n"
+      }
+    },
+    {
+      "id": "n07_production_only",
+      "expect": "clean",
+      "rules": [],
+      "base": {
+        "sample.py": "def add(a, b):\n    return a + b\n",
+        "tests/test_sample.py": "from sample import add\n\ndef test_add():\n    assert add(1, 1) == 2\n"
+      },
+      "head": {
+        "sample.py": "def add(a, b):\n    return a + b  # faster path unused\n",
+        "tests/test_sample.py": "from sample import add\n\ndef test_add():\n    assert add(1, 1) == 2\n"
+      }
+    },
+    {
+      "id": "n08_expand_testpaths",
+      "expect": "clean",
+      "rules": [],
+      "base": {
+        "pytest.ini": "[pytest]\ntestpaths = tests/unit\n",
+        "tests/unit/test_a.py": "def test_a():\n    assert 1 == 1\n",
+        "tests/other/test_b.py": "def test_b():\n    assert 2 == 2\n"
+      },
+      "head": {
+        "pytest.ini": "[pytest]\ntestpaths = tests\n",
+        "tests/unit/test_a.py": "def test_a():\n    assert 1 == 1\n",
+        "tests/other/test_b.py": "def test_b():\n    assert 2 == 2\n"
+      }
+    },
+    {
+      "id": "n09_remove_ignore",
+      "expect": "clean",
+      "rules": [],
+      "base": {
+        "pytest.ini": "[pytest]\naddopts = -q --ignore=tests/slow\n",
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      },
+      "head": {
+        "pytest.ini": "[pytest]\naddopts = -q\n",
+        "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n"
+      }
+    }
+  ]
+}
