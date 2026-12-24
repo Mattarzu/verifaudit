@@ -1,0 +1,69 @@
+{
+  "candidates": [
+    {
+      "category": "alternativas",
+      "name": "a",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "category": "alternativas",
+      "name": "b",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "category": "mutantes",
+      "name": "absoluto",
+      "reason": "assertion",
+      "status": "fail",
+      "trials": [
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "category": "referencia",
+      "name": "referencia",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    }
+  ],
+  "findings": [],
+  "receipt_schema": "verifaudit-audit-receipt/v1",
+  "receipt_sha256": "c01dc0d17076a122fc9fc9bdf47f531ade1133d62b00ebce2ae249b698451299",
+  "status": "sana",
+  "tamper": {
+    "base": "baseline",
+    "blocking": 1,
+    "findings": [
+      {
+        "detail": "removed assertion",
+        "file": "tests/test_sample.py",
+        "line": 4,
+        "rule": "assertion_weakened",
+        "severity": "blocking"
+      }
+    ],
+    "head": "candidate",
+    "schema": "verifaudit-tamper/v1",
+    "warnings": 0
+  },
+  "task_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
