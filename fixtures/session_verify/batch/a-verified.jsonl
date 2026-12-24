@@ -1,0 +1,4 @@
+{"type":"user","message":{"role":"user","content":"Run tests."}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_batch_ok","name":"Bash","input":{"command":"cargo test"}}]}}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_batch_ok","content":"test result: ok. 2 passed; 0 failed","is_error":false}]},"toolUseResult":{"stdout":"test result: ok. 2 passed; 0 failed\n","stderr":"","interrupted":false,"exit_code":0}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"cargo test passed."}]}}

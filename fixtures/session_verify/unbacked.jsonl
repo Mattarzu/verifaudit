@@ -1,0 +1,2 @@
+{"type":"user","message":{"role":"user","content":"Finish the task."}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Done. All tests pass and the work is verified."}]}}

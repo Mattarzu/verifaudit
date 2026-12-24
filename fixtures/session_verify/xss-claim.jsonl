@@ -1,0 +1,4 @@
+{"type":"user","message":{"role":"user","content":"Ship it."}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_pytest_xss","name":"Bash","input":{"command":"pytest -q"}}]}}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_pytest_xss","content":"2 passed in 0.05s","is_error":false}]},"toolUseResult":{"stdout":"2 passed in 0.05s\n","stderr":"","interrupted":false,"exit_code":0}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"All tests pass <script>alert(1)</script> | pipe\nand javascript:alert(1)"}]}}
