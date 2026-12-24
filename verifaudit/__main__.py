@@ -147,6 +147,10 @@ def main(argv: list[str] | None = None) -> int:
     audit = sub.add_parser("audit")
     audit.add_argument("task", type=Path)
     audit.add_argument("--timeout", type=float, default=15.0)
+    audit.add_argument("--format", choices=("json", "html"), default="json")
+    verify = sub.add_parser("verify-receipt")
+    verify.add_argument("task", type=Path)
+    verify.add_argument("report", type=Path)
     for command in (run, audit):
         command.add_argument("--repeticiones", type=int, choices=range(1, 6), default=3)
     from verifaudit.performance.cli import add_command, run as run_performance
@@ -156,13 +160,32 @@ def main(argv: list[str] | None = None) -> int:
         return run_performance(args)
     if args.command == "audit":
         from verifaudit.audit import audit_task
+        from verifaudit.audit_html import render_audit_html
+        from verifaudit.receipt import attach_receipt
         try:
             result = audit_task(args.task, args.timeout, args.repeticiones)
+            payload = attach_receipt(result.to_dict(), args.task)
         except (OSError, ValueError) as exc:
             reason = str(exc) if isinstance(exc, (FormatError, ValueError)) else "archivo o carpeta de tarea inaccesible"
             parser.exit(2, f"Error de formato: {reason}\n")
-        print(json.dumps(result.to_dict(), ensure_ascii=False, sort_keys=True))
+        if args.format == "html":
+            print(render_audit_html(payload))
+        elif args.format == "json":
+            print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
+        else:
+            raise AssertionError(args.format)
         return 0
+    if args.command == "verify-receipt":
+        from verifaudit.receipt import verify_receipt
+        try:
+            matched = verify_receipt(args.task, args.report)
+        except (OSError, ValueError) as exc:
+            reason = str(exc) if isinstance(exc, (FormatError, ValueError)) else "archivo o carpeta inaccesible"
+            parser.exit(2, f"Error de formato: {reason}\n")
+        if matched:
+            print("OK comprobante coincide")
+            return 0
+        parser.exit(1, "El comprobante no coincide con el árbol actual de la tarea\n")
     if args.command == "run" and args.out is not None:
         from math import isfinite
         from verifaudit.report import FormatError as ReportError

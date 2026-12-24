@@ -9,14 +9,21 @@ establish verifier quality.
 python -m verifaudit check tasks/t01
 python -m verifaudit run tasks/t01
 python -m verifaudit audit tasks/t01
+python -m verifaudit audit tasks/t01 --format html > audit.html
+python -m verifaudit verify-receipt tasks/t01 report.json
 python -m verifaudit run tasks/ --out /path/to/existing/output/report.json
 ~~~
 
 - `check` validates the task layout without running candidate code. Exit 0
   means format valid; exit 2 means invalid or unavailable input.
 - `run` prints one JSON line per candidate. `audit` prints a JSON verdict and
-  findings. Inspect the verdict: exit 0 means the report was emitted, not that
-  the verifier was healthy.
+  findings, plus `task_sha256` and `receipt_schema`. `--format json` is the
+  default; `--format html` writes a self-contained offline report. Inspect the
+  verdict: exit 0 means the report was emitted, not that the verifier was
+  healthy.
+- `verify-receipt` recomputes the task digest offline. Exit 0 means the
+  `report.json` matches the current tree; exit 1 means the tree or digest
+  changed; exit 2 means invalid input.
 - `run --out` writes JSON and Markdown reports outside the input tree. Use an
   existing output directory and unused output names to preserve older reports.
 
@@ -96,6 +103,13 @@ one JSON object with `status` and ordered `findings`. A surviving mutant is
 healthy verdict. If bubblewrap is unavailable, no task is reported healthy.
 The output does not assign a numeric score. Fixtures in
 `fixtures/audit_cases/` exercise healthy, weak and biased verifiers.
+The JSON receipt hashes `tarea.toml`, `base/`, `referencia/`, `tests/`,
+`mutantes/` and `alternativas/` with a canonical SHA-256 over sorted POSIX
+paths and exact file bytes. Save that JSON and later run
+`python -m verifaudit verify-receipt tasks/t01 report.json` to confirm the
+task tree is unchanged. `python -m verifaudit audit tasks/t01 --format html`
+renders the same verdict, digest, reference summary, mutant and alternative
+counts, and findings as a local HTML document.
 
 ### Generate an aggregate report
 
