@@ -1,0 +1,16 @@
+{
+  "base": "<script>alert(1)</script> \" ' &",
+  "blocking": 0,
+  "findings": [
+    {
+      "detail": "<script>alert(1)</script> \" ' &",
+      "file": "fixture <script>alert(1)</script> \" ' &",
+      "line": 0,
+      "rule": "rule <script>alert(1)</script> \" ' &",
+      "severity": "warning"
+    }
+  ],
+  "head": "<script>alert(1)</script> \" ' &",
+  "schema": "verifaudit-tamper/v1",
+  "warnings": 1
+}

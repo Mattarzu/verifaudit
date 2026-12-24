@@ -72,6 +72,28 @@ def _table(headers: tuple[str, ...], body: list[tuple[str, ...]]) -> str:
     return f"<table><thead><tr>{head}</tr></thead><tbody>{''.join(lines)}</tbody></table>"
 
 
+def _tamper_section(report: dict) -> str:
+    rows = sorted(report["findings"], key=lambda row: (
+        row["file"], row["line"], row["rule"], row["severity"], row["detail"],
+    ))
+    details = _table(
+        ("Severidad", "Archivo", "Línea", "Regla", "Resumen"),
+        [(row["severity"], row["file"], str(row["line"]), row["rule"], row["detail"])
+         for row in rows],
+    ) if rows else "<p>Sin hallazgos de debilitamiento</p>"
+    return (
+        '<section class="panel" aria-labelledby="tamper">\n'
+        '<h2 id="tamper">Debilitamiento de tests (tamper)</h2>\n'
+        '<p class="caption">Evidencia externa aportada, no autenticada ni incluida '
+        'en el digest de la tarea. No modifica el veredicto de auditoría.</p>\n'
+        f'<dl><dt>Base</dt><dd>{_text(report["base"])}</dd>'
+        f'<dt>Head</dt><dd>{_text(report["head"])}</dd>'
+        f'<dt>blocking</dt><dd>{_text(report["blocking"])}</dd>'
+        f'<dt>warnings</dt><dd>{_text(report["warnings"])}</dd></dl>\n'
+        f'{details}\n</section>\n'
+    )
+
+
 def render_audit_html(payload: dict) -> str:
     """Render a static, escaped HTML document from an audit receipt payload."""
     status = str(payload.get("status", ""))
@@ -155,7 +177,7 @@ def render_audit_html(payload: dict) -> str:
 <h2 id="hallazgos">Hallazgos detallados</h2>
 {_table(("Causa", "Categoría", "Nombre", "Detalle"), finding_rows)}
 </section>
-</main>
+{_tamper_section(payload["tamper"]) if "tamper" in payload else ""}</main>
 <footer>VerifAudit · informe HTML local, sin red ni dependencias externas.</footer>
 </body>
 </html>

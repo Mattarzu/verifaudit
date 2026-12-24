@@ -151,6 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     audit.add_argument("task", type=Path)
     audit.add_argument("--timeout", type=float, default=15.0)
     audit.add_argument("--format", choices=("json", "html"), default="json")
+    audit.add_argument("--tamper-report", type=Path, help="adjunta evidencia JSON de tamper sin verificar los refs")
     verify = sub.add_parser("verify-receipt")
     verify.add_argument("task", type=Path)
     verify.add_argument("report", type=Path)
@@ -168,9 +169,13 @@ def main(argv: list[str] | None = None) -> int:
         from verifaudit.audit import audit_task
         from verifaudit.audit_html import render_audit_html
         from verifaudit.receipt import attach_receipt
+        from verifaudit.receipt_tamper import load_tamper_report
         try:
+            tamper = load_tamper_report(args.tamper_report) if args.tamper_report is not None else None
             result = audit_task(args.task, args.timeout, args.repeticiones)
             payload = attach_receipt(result.to_dict(), args.task)
+            if tamper is not None:
+                payload["tamper"] = tamper
         except (OSError, ValueError) as exc:
             reason = str(exc) if isinstance(exc, (FormatError, ValueError)) else "archivo o carpeta de tarea inaccesible"
             parser.exit(2, f"Error de formato: {reason}\n")
