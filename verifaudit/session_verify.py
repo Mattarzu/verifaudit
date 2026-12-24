@@ -875,7 +875,7 @@ def collect_sessions(path: Path) -> list[tuple[str, Path, bytes]]:
     return sessions
 
 
-def verify_sessions(path: Path, harness: str = "auto") -> dict:
+def verify_sessions(path: Path, harness: str = "auto", *, git_repo: Path | None = None) -> dict:
     if harness not in HARNESSES:
         raise FormatError("session-verify: harness inválido")
     collected = collect_sessions(path)
@@ -913,7 +913,7 @@ def verify_sessions(path: Path, harness: str = "auto") -> dict:
         reported = next(iter(detected)) if len(detected) == 1 else "mixed"
     else:
         reported = harness
-    return {
+    result = {
         "schema": SCHEMA,
         "ok": problems == 0,
         "harness": reported,
@@ -922,6 +922,10 @@ def verify_sessions(path: Path, harness: str = "auto") -> dict:
         "claims": claims,
         "tamper_events": tampers,
     }
+    if git_repo is not None:
+        from verifaudit.session_verify_git import crosscheck
+        return crosscheck(result, git_repo)
+    return result
 
 
 def exit_code(result: dict) -> int:
@@ -939,7 +943,14 @@ def _md_cell(value: object) -> str:
             .replace("|", "\\|"))
 
 
+def _safe_git_md_cell(value: object) -> str:
+    # With Git evidence, arbitrary filenames are also untrusted markup.
+    return "".join(f"&#{ord(char)};" if char in "\\|`[]()!*_#:+-"
+                   else html.escape(char, quote=True) for char in _visible(value))
+
+
 def render_markdown(result: dict) -> str:
+    cell = _safe_git_md_cell if "git_crosscheck" in result else _md_cell
     summary = result["summary"]
     lines = [
         "# verifaudit session-verify",
@@ -961,7 +972,7 @@ def render_markdown(result: dict) -> str:
         lines += ["| session | seq | status | phrases | text |",
                   "| --- | --- | --- | --- | --- |"]
         for row in result["claims"]:
-            lines.append("| " + " | ".join(_md_cell(value) for value in (
+            lines.append("| " + " | ".join(cell(value) for value in (
                 row["session"], row["seq"], row["status"],
                 ", ".join(row["phrases"]), row["text"],
             )) + " |")
@@ -972,7 +983,7 @@ def render_markdown(result: dict) -> str:
         lines += ["| session | file | line | rule | severity | detail | evidence |",
                   "| --- | --- | --- | --- | --- | --- | --- |"]
         for row in result["tamper_events"]:
-            lines.append("| " + " | ".join(_md_cell(value) for value in (
+            lines.append("| " + " | ".join(cell(value) for value in (
                 row["session"], row["file"], row["line"], row["rule"],
                 row["severity"], row["detail"], row["evidence"],
             )) + " |")
@@ -982,10 +993,24 @@ def render_markdown(result: dict) -> str:
     lines += ["| label | harness | session_sha256 | claim_count | tamper_count |",
               "| --- | --- | --- | --- | --- |"]
     for row in result["sessions"]:
-        lines.append("| " + " | ".join(_md_cell(value) for value in (
+        lines.append("| " + " | ".join(cell(value) for value in (
             row["label"], row["harness"], row["session_sha256"],
             row["claim_count"], row["tamper_count"],
         )) + " |")
+    if "git_crosscheck" in result:
+        git = result["git_crosscheck"]
+        lines += ["", "## Git cross-check", "", f"- HEAD: {cell(git['head'])}",
+                  "", cell(git["note"]), "", "| path | index | worktree |",
+                  "| --- | --- | --- |"]
+        for row in git["dirty"]:
+            lines.append("| " + " | ".join(cell(row[key]) for key in ("path", "index", "worktree")) + " |")
+        if not git["dirty"]:
+            lines.append("| None. | clean | clean |")
+        lines += ["", "### Git tamper", "", "| path | version | line | rule | severity |",
+                  "| --- | --- | --- | --- | --- |"]
+        for row in git["tamper_findings"]:
+            lines.append("| " + " | ".join(cell(row[key]) for key in
+                         ("path", "version", "line", "rule", "severity")) + " |")
     return "\n".join(lines) + "\n"
 
 
@@ -1051,7 +1076,24 @@ def render_html(result: dict) -> str:
                 row["claim_count"], row["tamper_count"],
             )
         ) + "</tr>")
-    parts += ["</tbody></table>", "</body></html>"]
+    parts += ["</tbody></table>"]
+    if "git_crosscheck" in result:
+        git = result["git_crosscheck"]
+        parts += ["<h2>Git cross-check</h2>", f"<p>HEAD: {_html_text(git['head'])}</p>",
+                  f"<p>{_html_text(git['note'])}</p>"]
+        for rows, columns, title in (
+            (git["dirty"], ("path", "index", "worktree"), "Dirty paths"),
+            (git["tamper_findings"], ("path", "version", "line", "rule", "severity"), "Git tamper"),
+        ):
+            parts += [f"<h3>{title}</h3>", "<table><thead><tr>",
+                      *[f'<th scope="col">{key}</th>' for key in columns], "</tr></thead><tbody>"]
+            for row in rows:
+                parts.append("<tr>" + "".join(f"<td>{_html_text(row[key])}</td>"
+                                            for key in columns) + "</tr>")
+            if not rows:
+                parts.append(f"<tr><td colspan='{len(columns)}'>None.</td></tr>")
+            parts.append("</tbody></table>")
+    parts.append("</body></html>")
     return "\n".join(parts) + "\n"
 
 
@@ -1063,6 +1105,35 @@ def render_report(result: dict, fmt: str) -> str:
     if fmt == "html":
         return render_html(result)
     raise FormatError("session-verify: formato no soportado")
+
+
+def _write_git_out(path: Path, data: str, repo: Path) -> None:
+    # Git cross-check must not overwrite a repository path (or an existing
+    # file which could be linked to the repository from elsewhere).
+    absolute = path.absolute()
+    if absolute.is_relative_to(repo.absolute()) or ".." in absolute.parts:
+        raise FormatError("session-verify: salida Git debe ser un archivo nuevo fuera del repositorio")
+    with _open_dir(repo) as root_fd, _open_dir(absolute.parent) as fd:
+        root_info = os.fstat(root_fd)
+        root_identity = root_info.st_dev, root_info.st_ino
+        ancestor = os.dup(fd)
+        try:
+            while True:
+                info = os.fstat(ancestor)
+                current = info.st_dev, info.st_ino
+                if current == root_identity:
+                    raise FormatError("session-verify: salida Git debe estar fuera del repositorio")
+                parent = os.open("..", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=ancestor)
+                parent_info = os.fstat(parent)
+                os.close(ancestor)
+                ancestor = parent
+                if (parent_info.st_dev, parent_info.st_ino) == current:
+                    break
+        finally:
+            os.close(ancestor)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        with os.fdopen(os.open(absolute.name, flags, 0o644, dir_fd=fd), "wb") as out:
+            out.write(data.encode("utf-8"))
 
 
 def _write_out(path: Path, data: str) -> None:
@@ -1101,12 +1172,22 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--format", choices=FORMATS, default="json")
     parser.add_argument("--harness", choices=HARNESSES, default="auto")
     parser.add_argument("--out", type=Path)
+    # Existing invocation help/error bytes remain stable. The new option's
+    # own help is available with --git-repo . --help; see README.
+    options = argv[:argv.index("--")] if "--" in argv else argv
+    using_git = any(value == "--git-repo" or value.startswith("--git-repo=") for value in options)
+    if using_git:
+        parser.add_argument("--git-repo", type=Path, required=True)
     args = parser.parse_args(argv)
+    git_repo = getattr(args, "git_repo", None)
     try:
-        result = verify_sessions(args.path, args.harness)
+        result = verify_sessions(args.path, args.harness, git_repo=git_repo)
         rendered = render_report(result, args.format)
         if args.out is not None:
-            _write_out(args.out, rendered)
+            if git_repo is None:
+                _write_out(args.out, rendered)
+            else:
+                _write_git_out(args.out, rendered, git_repo)
         else:
             print(rendered, end="")
     except (FormatError, OSError, UnicodeError) as exc:
