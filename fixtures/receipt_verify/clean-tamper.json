@@ -1,0 +1,61 @@
+{
+  "candidates": [
+    {
+      "category": "alternativas",
+      "name": "a",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "category": "alternativas",
+      "name": "b",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "category": "mutantes",
+      "name": "absoluto",
+      "reason": "assertion",
+      "status": "fail",
+      "trials": [
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "category": "referencia",
+      "name": "referencia",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    }
+  ],
+  "findings": [],
+  "receipt_schema": "verifaudit-audit-receipt/v1",
+  "receipt_sha256": "4da073bb3e6bf3f662be2f76861ac8e8c556738c0c942ead400b90ccd843a51a",
+  "status": "sana",
+  "tamper": {
+    "base": "baseline",
+    "blocking": 0,
+    "findings": [],
+    "head": "candidate",
+    "schema": "verifaudit-tamper/v1",
+    "warnings": 0
+  },
+  "task_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

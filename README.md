@@ -11,6 +11,8 @@ python -m verifaudit run tasks/t01
 python -m verifaudit audit tasks/t01
 python -m verifaudit audit tasks/t01 --format html > audit.html
 python -m verifaudit verify-receipt tasks/t01 report.json
+python -m verifaudit receipt-verify report.json --format json
+python -m verifaudit receipt-diff baseline.json current.json --format md
 python -m verifaudit run tasks/ --out /path/to/existing/output/report.json
 python -m verifaudit tamper BASE HEAD --repo .
 ~~~
@@ -37,6 +39,31 @@ python -m verifaudit tamper BASE HEAD --repo .
 - `verify-receipt` recomputes the task digest offline. Exit 0 means the
   `report.json` matches the current tree; exit 1 means the tree or digest
   changed; exit 2 means invalid input.
+- `receipt-verify RECEIPT [RECEIPT ...]` checks one or more saved audit
+  receipts without reading the task tree. Each path must be a regular UTF-8
+  JSON file of at most 1 MiB; symbolic links, FIFOs, parent traversal,
+  duplicate keys, unknown fields and invalid types are rejected. The command
+  recomputes `receipt_sha256` as the SHA-256 of canonical JSON
+  (`sort_keys=True`, UTF-8, separators `,` and `:`) excluding that field.
+  If the receipt declares `receipt_sha256`, it must match. Embedded `tamper`
+  metadata is revalidated with the same rules as `--tamper-report`. Status
+  and findings must agree with the candidate evidence when `candidates` is
+  present. `--format json` is the default; `--format md` prints a table.
+  Output is deterministic and omits wall-clock timestamps and absolute host
+  paths. Exit 0 means every receipt is valid and clean; exit 1 means a
+  digest or integrity mismatch, or blocking tamper findings; exit 2 means
+  unreadable, invalid, symlink or oversized input. Schema:
+  `verifaudit-receipt-verify/v1`.
+- `receipt-diff BASELINE CURRENT` (or `--before` / `--after`) compares two
+  verified receipts. It reports newly failing or missing candidates, newly
+  added findings, newly added or severity-escalated tamper findings, dropped
+  tamper evidence, and a changed `task_sha256`. `--format json|md|html` is
+  deterministic; HTML is self-contained, offline, and escaped, with no
+  scripts or external URLs. Markdown escapes `|` and newlines. Without
+  `--fail-on-regression` a completed comparison exits 0 even if regressions
+  exist. With `--fail-on-regression`, exit 1 means at least one regression
+  and exit 0 means none. Exit 2 means invalid, symlink or oversized input.
+  Schema: `verifaudit-receipt-diff/v1`.
 - `run --out` writes JSON and Markdown reports outside the input tree. Use an
   existing output directory and unused output names to preserve older reports.
 - `tamper BASE HEAD` compares two git refs and reports weakened tests without

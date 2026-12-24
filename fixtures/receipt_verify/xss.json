@@ -1,0 +1,76 @@
+{
+  "candidates": [
+    {
+      "category": "alternativas",
+      "name": "a",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "category": "alternativas",
+      "name": "b",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "category": "mutantes",
+      "name": "absoluto",
+      "reason": "onclick=alert(1) | pipe\nnewline https://evil.example javascript:alert(1) <script>alert(1)</script>",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "category": "referencia",
+      "name": "referencia",
+      "reason": "",
+      "status": "pass",
+      "trials": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "category": "mutantes",
+      "cause": "verificador_debil",
+      "detail": "onclick=alert(1) | pipe\nnewline https://evil.example javascript:alert(1) <script>alert(1)</script>",
+      "name": "absoluto"
+    }
+  ],
+  "receipt_schema": "verifaudit-audit-receipt/v1",
+  "receipt_sha256": "50c9e5ad3c1435632fe48b5b8dc4ddb792de6e38aa9b5333c90ecd07663e2b7e",
+  "status": "hallazgos",
+  "tamper": {
+    "base": "<script>alert(1)</script>",
+    "blocking": 0,
+    "findings": [
+      {
+        "detail": "pipe | and\nnewline <script>alert(1)</script> javascript:alert(1)",
+        "file": "tests/<script>alert(1)</script>.py",
+        "line": 1,
+        "rule": "rule|x",
+        "severity": "warning"
+      }
+    ],
+    "head": "head|x",
+    "schema": "verifaudit-tamper/v1",
+    "warnings": 1
+  },
+  "task_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
