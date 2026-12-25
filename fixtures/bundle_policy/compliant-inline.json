@@ -1,0 +1,26 @@
+{
+  "artifacts": [
+    {
+      "name": "audit",
+      "payload": {
+        "findings": [],
+        "receipt_schema": "verifaudit-audit-receipt/v1",
+        "status": "sana",
+        "task_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "schema": "verifaudit-audit-receipt/v1",
+      "sha256": "f9fab9977fcb575aadd115ae36f36aa6d703aa508b88422ca4d7618e5c71361c"
+    },
+    {
+      "name": "session",
+      "payload": {
+        "ok": true,
+        "schema": "verifaudit-session-verify/v1"
+      },
+      "schema": "verifaudit-session-verify/v1",
+      "sha256": "7ebc24ab8f28e2ab3350609cfc1c82f2198203d9e63144cba23dc369b8744c4e"
+    }
+  ],
+  "collected_at": "2026-12-24T12:00:00Z",
+  "schema": "verifaudit-evidence-bundle/v1"
+}

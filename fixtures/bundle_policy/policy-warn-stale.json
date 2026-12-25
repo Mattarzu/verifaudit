@@ -1,0 +1,54 @@
+{
+  "allowed_bundle_schemas": [
+    "verifaudit-evidence-bundle/v1"
+  ],
+  "id": "synthetic-warn-stale",
+  "max_age_seconds": 604800,
+  "require_sha256": true,
+  "required_artifacts": [
+    {
+      "allowed_schemas": [
+        "verifaudit-audit-receipt/v1"
+      ],
+      "name": "audit",
+      "required_fields": [
+        "findings",
+        "receipt_schema",
+        "status",
+        "task_sha256"
+      ]
+    },
+    {
+      "allowed_schemas": [
+        "verifaudit-session-verify/v1"
+      ],
+      "name": "session",
+      "required_fields": [
+        "ok",
+        "schema"
+      ]
+    }
+  ],
+  "required_fields": [
+    "artifacts",
+    "collected_at",
+    "schema"
+  ],
+  "schema": "verifaudit-bundle-policy/v1",
+  "severity": {
+    "digest_mismatch": "error",
+    "extra_artifact": "warn",
+    "future_evidence": "error",
+    "invalid_digest": "error",
+    "missing_artifact": "error",
+    "missing_digest": "error",
+    "missing_field": "error",
+    "missing_timestamp": "error",
+    "schema_not_allowed": "error",
+    "stale_evidence": "warn"
+  },
+  "sha256_fields": [
+    "sha256"
+  ],
+  "timestamp_field": "collected_at"
+}
