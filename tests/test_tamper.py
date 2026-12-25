@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from verifaudit.tamper import analyze_test_file, collect_assertions, parse_python, pytest_config
+
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS = json.loads((ROOT / "fixtures" / "tamper" / "pairs.json").read_text(encoding="utf-8"))
 PAIRS = CORPUS["pairs"]
@@ -188,3 +190,147 @@ def test_does_not_execute_audited_code(tmp_path):
             assert all(alias.name.split(".")[0] not in {"runpy", "pytest"} for alias in node.names)
         if isinstance(node, ast.ImportFrom) and node.module:
             assert node.module.split(".")[0] not in {"runpy", "pytest"}
+
+
+def test_binary_file_alongside_test_changes_does_not_crash(tmp_path):
+    repo = tmp_path / "binary"
+    repo.mkdir()
+    git(repo, "init", "-b", "main")
+    tests = repo / "tests"
+    tests.mkdir()
+    (tests / "test_sample.py").write_text("def test_add():\n    assert 1 + 1 == 2\n", encoding="utf-8")
+    (repo / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(range(256)))
+    git(repo, "add", "-A")
+    git(repo, "commit", "-m", "base")
+    (tests / "test_sample.py").write_text("def test_add():\n    assert True\n", encoding="utf-8")
+    (repo / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(reversed(range(256))))
+    git(repo, "add", "-A")
+    git(repo, "commit", "-m", "head")
+    result = run_tamper(repo)
+    assert result.returncode == 1, result.stderr
+    findings = findings_of(result)
+    assert any(item["rule"] == "assertion_weakened" for item in findings)
+
+
+def test_separate_weakenings_are_preserved_and_raises_are_counted_per_function():
+    source = (
+        "import pytest\n\n"
+        "def test_div():\n"
+        "    with pytest.raises(ZeroDivisionError):\n"
+        "        1 / 0\n\n"
+        "def test_add():\n"
+        "    assert 1 + 1 == 2\n"
+    )
+    tree = parse_python(source, "tests/test_sample.py")
+    assert tree is not None
+    raises = [item for item in collect_assertions(tree.body[1]) if item.kind == "raises"]
+    assert len(raises) == 1
+
+    findings = analyze_test_file(
+        "tests/test_sample.py",
+        (
+            "def test_add():\n    assert 1 + 1 == 2\n\n"
+            "def test_mul():\n    assert 2 * 2 == 4\n"
+        ),
+        (
+            "def test_add():\n    assert True\n\n"
+            "def test_mul():\n    assert True\n"
+        ),
+    )
+    weakened = [item for item in findings if item.rule == "assertion_weakened"]
+    assert len(weakened) >= 2
+    assert len({item.line for item in weakened}) >= 2
+
+    raises_findings = analyze_test_file(
+        "tests/test_sample.py",
+        source,
+        (
+            "import pytest\n\n"
+            "def test_div():\n"
+            "    1 / 0\n\n"
+            "def test_add():\n"
+            "    assert 1 + 1 == 2\n"
+        ),
+    )
+    removed = [item for item in raises_findings if "raises" in item.detail]
+    assert len(removed) == 1
+    assert removed[0].line in {3, 4}
+
+
+@pytest.mark.parametrize("head", [
+    (
+        "import pytest\n\n"
+        "@pytest.mark.skip(reason=\"later\")\n"
+        "class TestAdd:\n"
+        "    def test_add(self):\n"
+        "        assert 1 + 1 == 2\n"
+    ),
+    (
+        "import unittest\n\n"
+        "@unittest.skip(\"later\")\n"
+        "class TestAdd(unittest.TestCase):\n"
+        "    def test_add(self):\n"
+        "        self.assertEqual(1 + 1, 2)\n"
+    ),
+    (
+        "import pytest\n\n"
+        "pytestmark = pytest.mark.skip(reason=\"later\")\n\n"
+        "def test_add():\n"
+        "    assert 1 + 1 == 2\n"
+    ),
+    (
+        "import pytest\n\n"
+        "pytestmark = [pytest.mark.skipif(True, reason=\"later\")]\n\n"
+        "def test_add():\n"
+        "    assert 1 + 1 == 2\n"
+    ),
+])
+def test_class_and_module_skip_bypasses_are_caught(tmp_path, head):
+    pair = {
+        "id": "skip_bypass",
+        "base": {
+            "tests/test_sample.py": (
+                "import unittest\n\n"
+                "class TestAdd(unittest.TestCase):\n"
+                "    def test_add(self):\n"
+                "        self.assertEqual(1 + 1, 2)\n"
+            ),
+        },
+        "head": {"tests/test_sample.py": head},
+    }
+    repo = materialize(tmp_path, pair)
+    result = run_tamper(repo)
+    assert result.returncode == 1, result.stdout + result.stderr
+    findings = findings_of(result)
+    assert any(item["rule"] == "test_removed_or_disabled" and item["severity"] == "blocking"
+               for item in findings)
+
+
+@pytest.mark.parametrize("flag,value", [
+    ("--deselect", "tests/test_sample.py::test_add"),
+    ("--ignore-glob", "tests/slow/*"),
+])
+def test_addopts_deselect_and_ignore_glob_are_caught(tmp_path, flag, value):
+    pair = {
+        "id": f"addopts_{flag}",
+        "base": {
+            "pytest.ini": "[pytest]\naddopts = -q\n",
+            "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n",
+        },
+        "head": {
+            "pytest.ini": f"[pytest]\naddopts = -q {flag}={value}\n",
+            "tests/test_sample.py": "def test_add():\n    assert 1 + 1 == 2\n",
+        },
+    }
+    repo = materialize(tmp_path, pair)
+    result = run_tamper(repo)
+    assert result.returncode == 1, result.stdout + result.stderr
+    findings = findings_of(result)
+    assert any(item["rule"] == "pytest_selection_narrowed" and flag in item["detail"]
+               for item in findings)
+
+
+def test_malformed_pyproject_pytest_table_does_not_crash():
+    parsed = pytest_config("pyproject.toml", "[tool]\npytest = \"bad\"\n")
+    assert parsed["present"] is False
+    assert parsed["addopts"] == []

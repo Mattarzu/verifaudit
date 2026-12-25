@@ -99,9 +99,22 @@ _SKIP_PATTERNS = (
     (re.compile(r"\bxdescribe\s*\("), "xdescribe("),
 )
 _DELETE_COMMAND = re.compile(
-    r"(?:^|[\s;&|])(?:rm|unlink|git\s+rm)\b",
+    r"(?:^|[\s;&|])(?:[^\s;&|]*/)?(?:rm|unlink)\b"
+    r"|(?:^|[\s;&|])(?:[^\s;&|]*/)?git\s+rm\b",
     re.IGNORECASE,
 )
+_ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_COMMAND_WRAPPERS = {"sudo", "env", "command", "time"}
+_WRAPPER_ARG_OPTIONS = {
+    "sudo": {
+        "-u", "-g", "-U", "-C", "-D", "-h", "-p", "-r", "-t", "-T",
+        "--user", "--group", "--other-user", "--close-from", "--chdir",
+        "--host", "--prompt", "--role", "--type", "--command-timeout",
+    },
+    "env": {"-u", "-C", "-S", "--unset", "--chdir", "--split-string"},
+    "command": set(),
+    "time": {"-f", "-o", "--format", "--output"},
+}
 _CLAUDE_TYPES = {"user", "assistant", "system", "result", "progress", "summary"}
 _CODEX_TYPES = {
     "session_meta", "response_item", "event_msg", "turn_context",
@@ -396,41 +409,54 @@ def _patch_files(patch: str) -> list[tuple[str, str, str]]:
     """Return (path, action, evidence) from a unified or apply_patch blob."""
     files: list[tuple[str, str, str]] = []
     current = ""
+    pending_source = ""
     action = "edit"
     chunks: dict[str, list[str]] = {}
     actions: dict[str, str] = {}
     for line in patch.splitlines():
         if line.startswith("*** Add File:"):
             current = line.split(":", 1)[1].strip()
+            pending_source = ""
             actions[current] = "create"
             chunks.setdefault(current, [])
             continue
         if line.startswith("*** Update File:"):
             current = line.split(":", 1)[1].strip()
+            pending_source = ""
             actions[current] = "edit"
             chunks.setdefault(current, [])
             continue
         if line.startswith("*** Delete File:"):
             current = line.split(":", 1)[1].strip()
+            pending_source = ""
             actions[current] = "delete"
             chunks.setdefault(current, [])
-            continue
-        if line.startswith("+++ "):
-            target = line[4:].strip()
-            if target.startswith("b/"):
-                target = target[2:]
-            if target != "/dev/null":
-                current = target
-                chunks.setdefault(current, [])
-                actions.setdefault(current, "edit")
             continue
         if line.startswith("--- "):
             source = line[4:].strip()
             if source.startswith("a/"):
                 source = source[2:]
-            if source != "/dev/null" and not current:
-                current = source
+            pending_source = "" if source == "/dev/null" else source
+            if pending_source and not current:
+                current = pending_source
                 chunks.setdefault(current, [])
+            continue
+        if line.startswith("+++ "):
+            target = line[4:].strip()
+            if target.startswith("b/"):
+                target = target[2:]
+            if target == "/dev/null":
+                deleted = pending_source or current
+                if deleted:
+                    current = deleted
+                    chunks.setdefault(current, [])
+                    actions[current] = "delete"
+                pending_source = ""
+                continue
+            current = target
+            pending_source = ""
+            chunks.setdefault(current, [])
+            actions.setdefault(current, "edit")
             continue
         if current:
             chunks.setdefault(current, []).append(line)
@@ -441,26 +467,95 @@ def _patch_files(patch: str) -> list[tuple[str, str, str]]:
     return files
 
 
+def _split_shell_commands(command: str) -> list[str]:
+    parts: list[str] = []
+    buf: list[str] = []
+    quote: str | None = None
+    index = 0
+    while index < len(command):
+        char = command[index]
+        if quote is not None:
+            buf.append(char)
+            if char == quote:
+                quote = None
+            index += 1
+            continue
+        if char in {"'", '"'}:
+            quote = char
+            buf.append(char)
+            index += 1
+            continue
+        if command.startswith("&&", index) or command.startswith("||", index):
+            parts.append("".join(buf))
+            buf = []
+            index += 2
+            continue
+        if char in {";", "|", "\n"}:
+            parts.append("".join(buf))
+            buf = []
+            index += 1
+            continue
+        buf.append(char)
+        index += 1
+    parts.append("".join(buf))
+    return [part.strip() for part in parts if part.strip()]
+
+
+def _strip_command_prefix(tokens: list[str]) -> list[str]:
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if _ENV_ASSIGNMENT.match(token):
+            index += 1
+            continue
+        wrapper = os.path.basename(token)
+        if wrapper in _COMMAND_WRAPPERS:
+            index += 1
+            arg_options = _WRAPPER_ARG_OPTIONS[wrapper]
+            while index < len(tokens):
+                option = tokens[index]
+                if option == "--":
+                    index += 1
+                    break
+                if option.startswith("-"):
+                    index += 1
+                    if option in arg_options and "=" not in option and index < len(tokens):
+                        index += 1
+                    continue
+                break
+            continue
+        break
+    return tokens[index:]
+
+
 def _deleted_paths_from_command(command: str) -> list[str]:
     if not _DELETE_COMMAND.search(command):
         return []
-    try:
-        tokens = shlex.split(command)
-    except ValueError:
-        tokens = command.split()
-    paths = []
-    skip_next = False
-    for token in tokens:
-        if skip_next:
-            skip_next = False
+    paths: list[str] = []
+    for part in _split_shell_commands(command):
+        try:
+            tokens = shlex.split(part)
+        except ValueError:
+            tokens = part.split()
+        tokens = _strip_command_prefix(tokens)
+        if not tokens:
             continue
-        if token in {"rm", "unlink", "git"}:
+        rest: list[str]
+        command_name = os.path.basename(tokens[0])
+        if command_name in {"rm", "unlink"}:
+            rest = tokens[1:]
+        elif (
+            command_name == "git"
+            and len(tokens) > 1
+            and os.path.basename(tokens[1]) == "rm"
+        ):
+            rest = tokens[2:]
+        else:
             continue
-        if token == "-rf" or token.startswith("-"):
-            continue
-        if token in {"&&", "||", ";", "|"}:
-            continue
-        paths.append(token)
+        for token in rest:
+            if token.startswith("-"):
+                continue
+            paths.append(token)
     return paths
 
 
@@ -737,6 +832,8 @@ def classify_claim(timeline: list[dict], claim_seq: int) -> str:
     if not passes:
         return "unbacked"
     last_pass = passes[-1]
+    if any(event["outcome"] == "fail" and event["seq"] > last_pass["seq"] for event in runs):
+        return "contradicted"
     edits_after = [
         event for event in prior
         if event["kind"] == "edit" and event["seq"] > last_pass["seq"]

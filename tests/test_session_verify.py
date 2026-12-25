@@ -13,6 +13,8 @@ import pytest
 
 from verifaudit.session_verify import (
     SCHEMA,
+    _deleted_paths_from_command,
+    _patch_files,
     classify_claim,
     detect_harness,
     parse_jsonl,
@@ -255,6 +257,64 @@ def test_classify_claim_priority():
         {"seq": 2, "kind": "claim", "text": "verified"},
     ]
     assert classify_claim(verified, 2) == "verified"
+
+
+def test_rm_then_pytest_does_not_flag_test_file_as_deleted():
+    deleted = _deleted_paths_from_command("rm -f /tmp/x.log && pytest tests/test_app.py")
+    assert "tests/test_app.py" not in deleted
+    assert "/tmp/x.log" in deleted
+
+
+@pytest.mark.parametrize("command", [
+    "sudo rm tests/test_app.py",
+    "env rm tests/test_app.py",
+    "FOO=1 rm tests/test_app.py",
+    "/usr/bin/rm tests/test_app.py",
+])
+def test_wrapped_and_absolute_rm_still_detects_deleted_test_file(command):
+    deleted = _deleted_paths_from_command(command)
+    assert "tests/test_app.py" in deleted
+
+
+@pytest.mark.parametrize("command", [
+    "sudo -u root rm -rf tests/test_app.py",
+    "sudo -g root rm tests/test_app.py",
+    "env -u FOO rm tests/test_app.py",
+    "env -C /tmp rm tests/test_app.py",
+])
+def test_wrapper_options_with_arguments_still_detect_deleted_test_file(command):
+    deleted = _deleted_paths_from_command(command)
+    assert "tests/test_app.py" in deleted
+
+
+def test_multifile_unified_diff_records_deleted_test_file():
+    patch = (
+        "--- a/src/app.py\n"
+        "+++ b/src/app.py\n"
+        "@@ -1 +1 @@\n"
+        "-old\n"
+        "+new\n"
+        "--- a/tests/test_app.py\n"
+        "+++ /dev/null\n"
+        "@@ -1,2 +0,0 @@\n"
+        "-def test_app():\n"
+        "-    assert True\n"
+    )
+    files = _patch_files(patch)
+    deleted = {path for path, action, _evidence in files if action == "delete"}
+    assert "tests/test_app.py" in deleted
+    edited = {path for path, action, _evidence in files if action == "edit"}
+    assert "src/app.py" in edited
+
+
+def test_fail_then_unknown_does_not_verify_claim():
+    timeline = [
+        {"seq": 1, "kind": "test_run", "outcome": "pass", "exit_code": 0},
+        {"seq": 2, "kind": "test_run", "outcome": "fail", "exit_code": 1},
+        {"seq": 3, "kind": "test_run", "outcome": "unknown", "exit_code": None},
+        {"seq": 4, "kind": "claim", "text": "All tests pass"},
+    ]
+    assert classify_claim(timeline, 4) != "verified"
 
 
 def test_forced_harness_overrides_auto():
