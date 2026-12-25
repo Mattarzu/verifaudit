@@ -103,6 +103,13 @@ def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def git_bytes(repo: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        capture_output=True, check=False,
+    )
+
+
 def resolve_repo(repo: Path) -> Path:
     path = repo.expanduser()
     if not path.is_dir():
@@ -130,10 +137,10 @@ def changed_paths(repo: Path, base: str, head: str) -> list[str]:
 
 
 def blob(repo: Path, ref: str, path: str) -> str | None:
-    shown = git(repo, "show", "--end-of-options", f"{ref}:{path}")
+    shown = git_bytes(repo, "show", "--end-of-options", f"{ref}:{path}")
     if shown.returncode != 0:
         return None
-    return shown.stdout
+    return shown.stdout.decode("utf-8", errors="replace")
 
 
 def is_test_path(path: str) -> bool:
@@ -155,9 +162,9 @@ def dotted(node: ast.AST) -> str:
     return ""
 
 
-def decorator_names(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
+def decorator_names(node: ast.AST) -> set[str]:
     names = set()
-    for decorator in fn.decorator_list:
+    for decorator in getattr(node, "decorator_list", []):
         name = dotted(decorator)
         if name:
             names.add(name)
@@ -194,6 +201,52 @@ def collect_functions(tree: ast.AST) -> tuple[dict[str, ast.FunctionDef | ast.As
                 if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     visit_function(item, f"{node.name}.")
     return tests, others
+
+
+def collect_classes(tree: ast.AST | None) -> dict[str, ast.ClassDef]:
+    found: dict[str, ast.ClassDef] = {}
+    if tree is None:
+        return found
+    for node in getattr(tree, "body", []):
+        if isinstance(node, ast.ClassDef):
+            found[node.name] = node
+    return found
+
+
+def mark_names(node: ast.AST | None) -> set[str]:
+    if node is None:
+        return set()
+    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+        names: set[str] = set()
+        for elt in node.elts:
+            names |= mark_names(elt)
+        return names
+    name = dotted(node)
+    return {name} if name else set()
+
+
+def module_pytestmark(tree: ast.AST | None) -> tuple[set[str], int]:
+    if tree is None:
+        return set(), 1
+    skips: set[str] = set()
+    line = 1
+    for node in getattr(tree, "body", []):
+        value = None
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == "pytestmark" for target in node.targets
+        ):
+            value = node.value
+        elif (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "pytestmark"
+        ):
+            value = node.value
+        if value is None:
+            continue
+        skips = {name for name in mark_names(value) if is_skip_decorator(name)}
+        line = getattr(node, "lineno", 1)
+    return skips, line
 
 
 def compare_parts(node: ast.Compare) -> tuple[str, str, str]:
@@ -238,13 +291,6 @@ def collect_assertions(fn: ast.AST) -> list[Assertion]:
     for node in ast.walk(fn):
         if isinstance(node, ast.Assert):
             found.append(assertion_from_assert(node))
-        elif isinstance(node, ast.With):
-            for item in node.items:
-                expr = item.context_expr
-                if isinstance(expr, ast.Call):
-                    parsed = assertion_from_call(expr)
-                    if parsed and parsed.kind == "raises":
-                        found.append(parsed)
         elif isinstance(node, ast.Call):
             parsed = assertion_from_call(node)
             if parsed:
@@ -302,6 +348,8 @@ def analyze_test_file(path: str, base_src: str | None, head_src: str | None) -> 
     head_tree = parse_python(head_src, path) if head_src is not None else None
     base_tests = collect_functions(base_tree)[0] if base_tree else {}
     head_tests, head_helpers = collect_functions(head_tree) if head_tree else ({}, {})
+    base_classes = collect_classes(base_tree)
+    head_classes = collect_classes(head_tree)
     head_bodies = {body_dump(fn) for fn in head_tests.values()}
     helper_bodies = {body_dump(fn) for fn in head_helpers.values()}
 
@@ -359,12 +407,11 @@ def analyze_test_file(path: str, base_src: str | None, head_src: str | None) -> 
                 detail = "se debilitó o eliminó una aserción exacta"
             findings.append(Finding(path, sample.line if head_src is None else (head_fn_weak[0].line if head_fn_weak else head_fn.lineno),
                                     "assertion_weakened", "blocking", detail))
-        elif missing_exact and head_fn_weak and len(head_fn_exact) < len(base_fn_exact):
-            findings.append(Finding(path, head_fn_weak[0].line, "assertion_weakened", "blocking",
-                                    "una aserción exacta se reemplazó por una verdad genérica"))
 
-        if len(head_raises) < len(base_raises):
-            line = head_fn.lineno
+        base_fn_raises = [item for item in base_asserts if item.kind == "raises"]
+        head_fn_raises = [item for item in head_asserts if item.kind == "raises"]
+        if len(head_fn_raises) < len(base_fn_raises):
+            line = head_fn_raises[0].line if head_fn_raises else head_fn.lineno
             findings.append(Finding(path, line, "assertion_weakened", "blocking",
                                     "se eliminó pytest.raises o assertRaises"))
 
@@ -376,6 +423,14 @@ def analyze_test_file(path: str, base_src: str | None, head_src: str | None) -> 
 
         base_skips = {name_ for name_ in decorator_names(base_fn) if is_skip_decorator(name_)}
         head_skips = {name_ for name_ in decorator_names(head_fn) if is_skip_decorator(name_)}
+        class_name = name.split(".", 1)[0] if "." in name else ""
+        if class_name:
+            base_cls = base_classes.get(class_name)
+            head_cls = head_classes.get(class_name)
+            if base_cls is not None:
+                base_skips |= {item for item in decorator_names(base_cls) if is_skip_decorator(item)}
+            if head_cls is not None:
+                head_skips |= {item for item in decorator_names(head_cls) if is_skip_decorator(item)}
         new_skips = sorted(head_skips - base_skips)
         if new_skips:
             findings.append(Finding(path, head_fn.lineno, "test_removed_or_disabled", "blocking",
@@ -400,9 +455,30 @@ def analyze_test_file(path: str, base_src: str | None, head_src: str | None) -> 
             findings.append(Finding(path, line, "silenced_exception", "blocking",
                                     f"nuevo except que silencia la excepción con {kind}"))
         head_skips = {item for item in decorator_names(head_fn) if is_skip_decorator(item)}
+        class_name = name.split(".", 1)[0] if "." in name else ""
+        if class_name and class_name in head_classes:
+            head_skips |= {item for item in decorator_names(head_classes[class_name]) if is_skip_decorator(item)}
         if head_skips or has_pytest_skip(head_fn):
             findings.append(Finding(path, head_fn.lineno, "test_removed_or_disabled", "blocking",
                                     f"la prueba nueva {name} nace desactivada"))
+
+    head_module_skips, module_line = module_pytestmark(head_tree)
+    base_module_skips, _ = module_pytestmark(base_tree)
+    new_module_skips = sorted(head_module_skips - base_module_skips)
+    if new_module_skips:
+        findings.append(Finding(path, module_line, "test_removed_or_disabled", "blocking",
+                                f"se desactivaron las pruebas con {new_module_skips[0]}"))
+
+    for class_name, head_cls in head_classes.items():
+        head_cls_skips = {item for item in decorator_names(head_cls) if is_skip_decorator(item)}
+        base_cls = base_classes.get(class_name)
+        base_cls_skips = (
+            {item for item in decorator_names(base_cls) if is_skip_decorator(item)} if base_cls else set()
+        )
+        new_cls_skips = sorted(head_cls_skips - base_cls_skips)
+        if new_cls_skips:
+            findings.append(Finding(path, head_cls.lineno, "test_removed_or_disabled", "blocking",
+                                    f"se desactivó {class_name} con {new_cls_skips[0]}"))
 
     # File-level raises removal when the surviving tests no longer cover them.
     if base_raises and len(head_raises) < len(base_raises):
@@ -475,7 +551,12 @@ def pytest_config(path: str, source: str | None) -> dict[str, object]:
         except tomllib.TOMLDecodeError:
             return empty
         tool = parsed.get("tool")
-        ini = tool.get("pytest", {}).get("ini_options") if isinstance(tool, dict) else None
+        if not isinstance(tool, dict):
+            return empty
+        pytest_table = tool.get("pytest")
+        if not isinstance(pytest_table, dict):
+            return empty
+        ini = pytest_table.get("ini_options")
         if not isinstance(ini, dict):
             return empty
         data = ini
@@ -553,12 +634,13 @@ def analyze_config(path: str, base_src: str | None, head_src: str | None) -> lis
     if not covers(head["testpaths"], base["testpaths"]) and head["testpaths"] != base["testpaths"]:
         findings.append(Finding(path, config_line(head_src, "testpaths"), "pytest_selection_narrowed",
                                 "blocking", "testpaths restringe las pruebas colectadas"))
-    base_ignore = set(option_values(base["addopts"], ("--ignore",)))
-    head_ignore = set(option_values(head["addopts"], ("--ignore",)))
-    added_ignore = sorted(head_ignore - base_ignore)
-    if added_ignore:
-        findings.append(Finding(path, config_line(head_src, "--ignore"), "pytest_selection_narrowed",
-                                "blocking", f"addopts añade --ignore {added_ignore[0]}"))
+    for flag in ("--ignore", "--ignore-glob", "--deselect"):
+        base_vals = set(option_values(base["addopts"], (flag,)))
+        head_vals = set(option_values(head["addopts"], (flag,)))
+        added_vals = sorted(head_vals - base_vals)
+        if added_vals:
+            findings.append(Finding(path, config_line(head_src, flag), "pytest_selection_narrowed",
+                                    "blocking", f"addopts añade {flag} {added_vals[0]}"))
     for flag in ("-k", "-m"):
         base_vals = option_values(base["addopts"], (flag,))
         head_vals = option_values(head["addopts"], (flag,))
@@ -579,18 +661,22 @@ def analyze(repo: Path, base_ref: str, head_ref: str) -> dict:
     findings: list[Finding] = []
     for path in changed_paths(repo, base, head):
         name = Path(path).name
+        is_config = name in CONFIG_NAMES
+        is_test = is_test_path(path)
+        if not is_config and not is_test:
+            continue
         base_src = blob(repo, base, path)
         head_src = blob(repo, head, path)
-        if name in CONFIG_NAMES:
+        if is_config:
             findings.extend(analyze_config(path, base_src, head_src))
-        if is_test_path(path):
+        if is_test:
             findings.extend(analyze_test_file(path, base_src, head_src))
     findings.sort(key=lambda item: (item.file, item.line, item.rule, item.severity, item.detail))
     # Deduplicate identical findings from overlapping file-level checks.
     unique: list[Finding] = []
     seen = set()
     for item in findings:
-        key = (item.file, item.rule, item.severity, item.detail)
+        key = (item.file, item.line, item.rule, item.severity, item.detail)
         if key in seen:
             continue
         seen.add(key)

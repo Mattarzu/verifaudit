@@ -396,41 +396,54 @@ def _patch_files(patch: str) -> list[tuple[str, str, str]]:
     """Return (path, action, evidence) from a unified or apply_patch blob."""
     files: list[tuple[str, str, str]] = []
     current = ""
+    pending_source = ""
     action = "edit"
     chunks: dict[str, list[str]] = {}
     actions: dict[str, str] = {}
     for line in patch.splitlines():
         if line.startswith("*** Add File:"):
             current = line.split(":", 1)[1].strip()
+            pending_source = ""
             actions[current] = "create"
             chunks.setdefault(current, [])
             continue
         if line.startswith("*** Update File:"):
             current = line.split(":", 1)[1].strip()
+            pending_source = ""
             actions[current] = "edit"
             chunks.setdefault(current, [])
             continue
         if line.startswith("*** Delete File:"):
             current = line.split(":", 1)[1].strip()
+            pending_source = ""
             actions[current] = "delete"
             chunks.setdefault(current, [])
-            continue
-        if line.startswith("+++ "):
-            target = line[4:].strip()
-            if target.startswith("b/"):
-                target = target[2:]
-            if target != "/dev/null":
-                current = target
-                chunks.setdefault(current, [])
-                actions.setdefault(current, "edit")
             continue
         if line.startswith("--- "):
             source = line[4:].strip()
             if source.startswith("a/"):
                 source = source[2:]
-            if source != "/dev/null" and not current:
-                current = source
+            pending_source = "" if source == "/dev/null" else source
+            if pending_source and not current:
+                current = pending_source
                 chunks.setdefault(current, [])
+            continue
+        if line.startswith("+++ "):
+            target = line[4:].strip()
+            if target.startswith("b/"):
+                target = target[2:]
+            if target == "/dev/null":
+                deleted = pending_source or current
+                if deleted:
+                    current = deleted
+                    chunks.setdefault(current, [])
+                    actions[current] = "delete"
+                pending_source = ""
+                continue
+            current = target
+            pending_source = ""
+            chunks.setdefault(current, [])
+            actions.setdefault(current, "edit")
             continue
         if current:
             chunks.setdefault(current, []).append(line)
@@ -441,26 +454,62 @@ def _patch_files(patch: str) -> list[tuple[str, str, str]]:
     return files
 
 
+def _split_shell_commands(command: str) -> list[str]:
+    parts: list[str] = []
+    buf: list[str] = []
+    quote: str | None = None
+    index = 0
+    while index < len(command):
+        char = command[index]
+        if quote is not None:
+            buf.append(char)
+            if char == quote:
+                quote = None
+            index += 1
+            continue
+        if char in {"'", '"'}:
+            quote = char
+            buf.append(char)
+            index += 1
+            continue
+        if command.startswith("&&", index) or command.startswith("||", index):
+            parts.append("".join(buf))
+            buf = []
+            index += 2
+            continue
+        if char in {";", "|", "\n"}:
+            parts.append("".join(buf))
+            buf = []
+            index += 1
+            continue
+        buf.append(char)
+        index += 1
+    parts.append("".join(buf))
+    return [part.strip() for part in parts if part.strip()]
+
+
 def _deleted_paths_from_command(command: str) -> list[str]:
     if not _DELETE_COMMAND.search(command):
         return []
-    try:
-        tokens = shlex.split(command)
-    except ValueError:
-        tokens = command.split()
-    paths = []
-    skip_next = False
-    for token in tokens:
-        if skip_next:
-            skip_next = False
+    paths: list[str] = []
+    for part in _split_shell_commands(command):
+        try:
+            tokens = shlex.split(part)
+        except ValueError:
+            tokens = part.split()
+        if not tokens:
             continue
-        if token in {"rm", "unlink", "git"}:
+        rest: list[str]
+        if tokens[0] in {"rm", "unlink"}:
+            rest = tokens[1:]
+        elif tokens[0] == "git" and len(tokens) > 1 and tokens[1] == "rm":
+            rest = tokens[2:]
+        else:
             continue
-        if token == "-rf" or token.startswith("-"):
-            continue
-        if token in {"&&", "||", ";", "|"}:
-            continue
-        paths.append(token)
+        for token in rest:
+            if token.startswith("-"):
+                continue
+            paths.append(token)
     return paths
 
 
@@ -737,6 +786,8 @@ def classify_claim(timeline: list[dict], claim_seq: int) -> str:
     if not passes:
         return "unbacked"
     last_pass = passes[-1]
+    if any(event["outcome"] == "fail" and event["seq"] > last_pass["seq"] for event in runs):
+        return "contradicted"
     edits_after = [
         event for event in prior
         if event["kind"] == "edit" and event["seq"] > last_pass["seq"]
