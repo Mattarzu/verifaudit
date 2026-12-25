@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from verifaudit import manifest as manifest_module
 from verifaudit.manifest import (
     MANIFEST_SCHEMA,
     VERIFY_SCHEMA,
@@ -322,3 +323,168 @@ def test_html_and_markdown_escape_untrusted_names(tmp_path):
     assert b"<script>" not in html.stdout
     assert b"javascript:" not in html.stdout
     _HtmlGuard().feed(html.stdout.decode())
+
+
+@pytest.mark.parametrize("inside", [True, False])
+def test_manifest_out_rejects_hard_link_without_changing_evidence(tmp_path, inside):
+    bundle = copy_bundle(tmp_path)
+    evidence = bundle / "informe.json"
+    out = (bundle if inside else tmp_path) / "manifest.json"
+    out.hardlink_to(evidence)
+    before = evidence.read_bytes()
+    info = evidence.stat()
+    result = cli("manifest", str(bundle), "--out", str(out))
+    assert result.returncode == 2 and result.stdout == b""
+    assert str(tmp_path).encode() not in result.stderr
+    assert out.samefile(evidence) and evidence.read_bytes() == before
+    assert evidence.stat().st_ctime_ns == info.st_ctime_ns
+
+
+def test_manifest_out_never_replaces_evidence_or_a_prior_seal(tmp_path):
+    bundle = copy_bundle(tmp_path)
+    evidence = bundle / "informe.json"
+    original = evidence.read_bytes()
+    with pytest.raises(FormatError):
+        write_manifest(bundle, evidence)
+    assert evidence.read_bytes() == original
+    out = seal(bundle)
+    before, info = out.read_bytes(), out.stat()
+    assert seal(bundle).read_bytes() == before
+    assert out.stat().st_ctime_ns == info.st_ctime_ns
+    evidence.write_bytes(original + b"!")
+    with pytest.raises(FormatError):
+        seal(bundle)
+    assert out.read_bytes() == before and out.stat().st_ino == info.st_ino
+    assert verify_bundle(bundle)["counts"]["altered"] == 1
+
+
+@pytest.mark.parametrize("kind", ["symlink", "ancestor", "fifo", "directory", "hardlink"])
+def test_external_out_rejects_unsafe_targets_even_if_bytes_match(tmp_path, kind):
+    bundle = copy_bundle(tmp_path)
+    real = tmp_path / "real"
+    real.mkdir()
+    src = real / "manifest.json"
+    raw = write_manifest(bundle, None)[1]
+    src.write_bytes(raw)
+    out = tmp_path / "out"
+    if kind == "symlink":
+        out.symlink_to(src)
+    elif kind == "ancestor":
+        out.symlink_to(real, target_is_directory=True)
+        out = out / src.name
+    elif kind == "fifo":
+        os.mkfifo(out)
+    elif kind == "directory":
+        out.mkdir()
+    else:
+        out.hardlink_to(src)
+    with pytest.raises(FormatError):
+        write_manifest(bundle, out)
+    assert src.read_bytes() == raw
+
+
+def test_manifest_byte_limit_includes_escaping_metadata_and_final_lf(tmp_path, monkeypatch):
+    bundle = copy_bundle(tmp_path)
+    (bundle / "ñ").write_bytes(b"x")
+    raw = canonical_bytes(build_manifest(bundle, seed="demo"))
+    assert raw.endswith(b"\n") and b"\\u00f1" in raw
+    out = bundle / "manifest.json"
+    monkeypatch.setattr(manifest_module, "MAX_MANIFEST_BYTES", len(raw))
+    assert write_manifest(bundle, out, seed="demo")[1] == raw
+    assert verify_bundle(bundle)["ok"]
+    monkeypatch.setattr(manifest_module, "MAX_MANIFEST_BYTES", len(raw) - 1)
+    with pytest.raises(FormatError, match="demasiado grande"):
+        write_manifest(bundle, out, seed="demo")
+    assert out.read_bytes() == raw
+    out.unlink()
+    for target in (None, out):
+        with pytest.raises(FormatError, match="demasiado grande"):
+            write_manifest(bundle, target, seed="demo")
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("to_file", [True, False])
+def test_cli_oversize_returns_two_and_no_output(tmp_path, monkeypatch, capsys, to_file):
+    bundle = copy_bundle(tmp_path)
+    out = tmp_path / "manifest.json"
+    monkeypatch.setattr(manifest_module, "MAX_MANIFEST_BYTES", 1)
+    args = ["manifest", str(bundle)]
+    if to_file:
+        args += ["--out", str(out)]
+    with pytest.raises(SystemExit) as exc:
+        main(args)
+    printed = capsys.readouterr()
+    assert exc.value.code == 2 and printed.out == ""
+    assert "demasiado grande" in printed.err and not out.exists()
+
+
+@pytest.mark.parametrize("failure", ["write", "zero", "fsync", "link"])
+def test_failed_publication_leaves_no_partial_file(tmp_path, monkeypatch, failure):
+    bundle = copy_bundle(tmp_path)
+    out = bundle / "manifest.json"
+    before = build_manifest(bundle)
+    write = os.write
+    calls = 0
+
+    def fail(*args, **kwargs):
+        raise OSError("synthetic I/O error")
+
+    def write_chunk(fd, data):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return write(fd, data[:3])
+        if failure == "zero" and calls == 2:
+            return 0
+        return fail()
+
+    if failure in {"zero", "write"}:
+        monkeypatch.setattr(os, "write", write_chunk)
+    else:
+        monkeypatch.setattr(os, failure, fail)
+    with pytest.raises(FormatError):
+        write_manifest(bundle, out)
+    if failure == "zero":
+        assert calls == 2
+    assert not out.exists() and build_manifest(bundle) == before
+
+
+def test_short_writes_and_concurrent_destination_creation(tmp_path, monkeypatch):
+    bundle = copy_bundle(tmp_path)
+    out = tmp_path / "seal.json"
+    evidence = bundle / "informe.json"
+    before = evidence.read_bytes()
+    write, link = os.write, os.link
+
+    def competing_link(*args, **kwargs):
+        link(evidence, out)
+        return link(*args, **kwargs)
+
+    monkeypatch.setattr(os, "write", lambda fd, data: write(fd, data[:7]))
+    monkeypatch.setattr(os, "link", competing_link)
+    with pytest.raises(FormatError):
+        write_manifest(bundle, out)
+    assert out.samefile(evidence) and evidence.read_bytes() == before
+    monkeypatch.setattr(os, "link", link)
+    dest = tmp_path / "second.json"
+    assert write_manifest(bundle, dest)[1] == dest.read_bytes()
+    assert verify_bundle(bundle, dest)["ok"]
+
+
+def test_inside_out_reserves_a_valid_directory_entry(tmp_path, monkeypatch):
+    bundle = copy_bundle(tmp_path)  # three regular files and a directory
+    out = bundle / "nested" / "manifest.json"
+    invalid = bundle / "bad\\name"
+    with pytest.raises(FormatError):
+        write_manifest(bundle, invalid)
+    assert not invalid.exists()
+    monkeypatch.setattr(manifest_module, "MAX_DIRECTORY_ENTRIES", 4)
+    with pytest.raises(FormatError):
+        write_manifest(bundle, out)
+    assert not out.exists()
+    external = tmp_path / "external.json"
+    write_manifest(bundle, external)
+    assert verify_bundle(bundle, external)["ok"]
+    monkeypatch.setattr(manifest_module, "MAX_DIRECTORY_ENTRIES", 5)
+    write_manifest(bundle, out)
+    assert verify_bundle(bundle, out)["ok"]

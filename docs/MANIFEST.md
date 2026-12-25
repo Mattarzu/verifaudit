@@ -36,6 +36,28 @@ ilegible o hash mal formado).
 - Límites: 4096 archivos, 8192 entradas, 8 MiB por archivo, 64 MiB en total,
   1 MiB para el manifiesto.
 
+## Escritura segura
+
+Usá `--out` con un nombre nuevo. La redirección `> archivo` del shell puede
+truncar el destino antes de iniciar VerifAudit. Para conservar una versión
+anterior, elegí otro destino fuera del árbol y pasalo a `verify --manifest`.
+
+- El generador mide el JSON canónico completo, incluido el salto de línea
+  final, antes de escribir o imprimir. Acepta hasta 1.048.576 bytes inclusive.
+  Si el destino es interno, reserva una de las 8192 entradas para él.
+- Un archivo regular con un solo enlace y contenido idéntico permite repetir
+  el comando sin reescribirlo. Se rechazan otros contenidos, enlaces duros
+  adicionales, enlaces simbólicos y destinos especiales.
+- En Linux se escribe un archivo anónimo privado (`O_TMPFILE`, modo `0600`),
+  se sincroniza con `fsync` y se enlaza desde `/proc/self/fd` al directorio
+  abierto. Si el nombre ya está ocupado al enlazar, el sistema rechaza la
+  operación. El comando requiere que el sistema de archivos admita este
+  mecanismo para crear un destino nuevo.
+- Ante un rechazo de tamaño o destino, `manifest` devuelve 2 con un mensaje
+  en stderr y sin JSON en stdout. Mantené estable el árbol mientras se genera
+  y verifica el manifiesto. La publicación atómica protege el archivo de
+  salida, pero el recorrido no crea una instantánea del árbol.
+
 ## Informe de verificación
 
 Esquema `verifaudit-verify/v1`. Incluye `ok`, `status` (`valid` o `tampered`),
