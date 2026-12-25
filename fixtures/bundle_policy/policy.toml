@@ -1,0 +1,30 @@
+schema = "verifaudit-bundle-policy/v1"
+id = "synthetic-ci-gate"
+allowed_bundle_schemas = ["verifaudit-evidence-bundle/v1"]
+required_fields = ["artifacts", "collected_at", "schema"]
+timestamp_field = "collected_at"
+max_age_seconds = 604800
+require_sha256 = true
+sha256_fields = ["sha256"]
+
+[[required_artifacts]]
+name = "audit"
+allowed_schemas = ["verifaudit-audit-receipt/v1"]
+required_fields = ["findings", "receipt_schema", "status", "task_sha256"]
+
+[[required_artifacts]]
+name = "session"
+allowed_schemas = ["verifaudit-session-verify/v1"]
+required_fields = ["ok", "schema"]
+
+[severity]
+missing_artifact = "error"
+missing_field = "error"
+schema_not_allowed = "error"
+stale_evidence = "error"
+future_evidence = "error"
+missing_timestamp = "error"
+missing_digest = "error"
+invalid_digest = "error"
+digest_mismatch = "error"
+extra_artifact = "warn"

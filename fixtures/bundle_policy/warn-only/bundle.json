@@ -1,0 +1,24 @@
+{
+  "artifacts": [
+    {
+      "name": "audit",
+      "path": "artifacts/audit.json",
+      "schema": "verifaudit-audit-receipt/v1",
+      "sha256": "599c65ebf4dffd121e828c3584d4d4dc8ea3d854c87b680ee50d2e9922b2ffdb"
+    },
+    {
+      "name": "session",
+      "path": "artifacts/session.json",
+      "schema": "verifaudit-session-verify/v1",
+      "sha256": "01f49a6d54a5e7baf89df098f3a178cccecc132dc884631a826ec0a0a7bf3134"
+    },
+    {
+      "name": "notes",
+      "path": "artifacts/notes.json",
+      "schema": "verifaudit-notes/v1",
+      "sha256": "d7de2eeb8118f92609677b23e93ce4b3910e737710089350902c38e188e55c0a"
+    }
+  ],
+  "collected_at": "2026-12-24T12:00:00Z",
+  "schema": "verifaudit-evidence-bundle/v1"
+}
