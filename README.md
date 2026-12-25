@@ -15,6 +15,8 @@ python -m verifaudit receipt-verify report.json --format json
 python -m verifaudit receipt-diff baseline.json current.json --format md
 python -m verifaudit receipt-bundle fixtures/receipt_bundle/clean --format html
 python -m verifaudit session-verify fixtures/session_verify/claude-code-verified.jsonl --format json
+python -m verifaudit manifest fixtures/manifest_sample --fecha 2026-12-25 --seed demo
+python -m verifaudit verify /path/to/bundle --format json
 python -m verifaudit run tasks/ --out /path/to/existing/output/report.json
 python -m verifaudit tamper BASE HEAD --repo .
 ~~~
@@ -100,6 +102,25 @@ python -m verifaudit tamper BASE HEAD --repo .
   scripts. Exit 0 means every claim is verified and there are no tamper
   findings; exit 1 means a stale, unbacked or contradicted claim, or tamper;
   exit 2 means invalid input.
+- `manifest DIRECTORY [--out FILE] [--fecha DATE] [--seed TOKEN]` writes a
+  deterministic SHA-256 manifest of every regular file under `DIRECTORY`.
+  Paths are relative POSIX names sorted as UTF-8. The JSON is canonical
+  (`sort_keys`, compact separators, trailing newline) and never samples the
+  clock: `fecha` (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SSZ`) and `seed` appear
+  only when supplied. Symbolic links, `..`, special files and oversized trees
+  are rejected. `--out` may point inside the directory; that destination is
+  omitted from the hashed set. Schema: `verifaudit-manifest/v1`. Exit 0 on
+  success; exit 2 on invalid input. See [MANIFEST.md](docs/MANIFEST.md).
+- `verify DIRECTORY [--manifest FILE] [--format json|md|html]` checks the
+  directory against a manifest offline. The default manifest is
+  `DIRECTORY/manifest.json`. The walk does not follow symbolic links outside
+  or inside the bundle root. Exit 0 means every listed file matches; exit 1
+  means an altered, missing or unexpected file; exit 2 means invalid input
+  (unreadable path, symlink, `..`, malformed manifest or invalid hash).
+  `--format json` is the default. Markdown escapes table breaks; HTML is
+  self-contained, escaped, and contains no scripts or external URLs. Schema:
+  `verifaudit-verify/v1`. Findings are ordered by kind and path and omit host
+  absolute paths.
 - `run --out` writes JSON and Markdown reports outside the input tree. Use an
   existing output directory and unused output names to preserve older reports.
 - `tamper BASE HEAD` compares two git refs and reports weakened tests without

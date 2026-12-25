@@ -149,6 +149,9 @@ def main(argv: list[str] | None = None) -> int:
     if actual and actual[0] == "session-verify":
         from verifaudit.session_verify import main as session_verify_main
         return session_verify_main(actual[1:])
+    if actual and actual[0] in {"manifest", "verify"}:
+        from verifaudit.manifest import main as manifest_main
+        return manifest_main(actual)
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check").add_argument("task", type=Path)
