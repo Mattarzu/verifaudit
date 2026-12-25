@@ -105,6 +105,16 @@ _DELETE_COMMAND = re.compile(
 )
 _ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 _COMMAND_WRAPPERS = {"sudo", "env", "command", "time"}
+_WRAPPER_ARG_OPTIONS = {
+    "sudo": {
+        "-u", "-g", "-U", "-C", "-D", "-h", "-p", "-r", "-t", "-T",
+        "--user", "--group", "--other-user", "--close-from", "--chdir",
+        "--host", "--prompt", "--role", "--type", "--command-timeout",
+    },
+    "env": {"-u", "-C", "-S", "--unset", "--chdir", "--split-string"},
+    "command": set(),
+    "time": {"-f", "-o", "--format", "--output"},
+}
 _CLAUDE_TYPES = {"user", "assistant", "system", "result", "progress", "summary"}
 _CODEX_TYPES = {
     "session_meta", "response_item", "event_msg", "turn_context",
@@ -498,8 +508,10 @@ def _strip_command_prefix(tokens: list[str]) -> list[str]:
         if _ENV_ASSIGNMENT.match(token):
             index += 1
             continue
-        if os.path.basename(token) in _COMMAND_WRAPPERS:
+        wrapper = os.path.basename(token)
+        if wrapper in _COMMAND_WRAPPERS:
             index += 1
+            arg_options = _WRAPPER_ARG_OPTIONS[wrapper]
             while index < len(tokens):
                 option = tokens[index]
                 if option == "--":
@@ -507,6 +519,8 @@ def _strip_command_prefix(tokens: list[str]) -> list[str]:
                     break
                 if option.startswith("-"):
                     index += 1
+                    if option in arg_options and "=" not in option and index < len(tokens):
+                        index += 1
                     continue
                 break
             continue

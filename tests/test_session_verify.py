@@ -276,6 +276,17 @@ def test_wrapped_and_absolute_rm_still_detects_deleted_test_file(command):
     assert "tests/test_app.py" in deleted
 
 
+@pytest.mark.parametrize("command", [
+    "sudo -u root rm -rf tests/test_app.py",
+    "sudo -g root rm tests/test_app.py",
+    "env -u FOO rm tests/test_app.py",
+    "env -C /tmp rm tests/test_app.py",
+])
+def test_wrapper_options_with_arguments_still_detect_deleted_test_file(command):
+    deleted = _deleted_paths_from_command(command)
+    assert "tests/test_app.py" in deleted
+
+
 def test_multifile_unified_diff_records_deleted_test_file():
     patch = (
         "--- a/src/app.py\n"
