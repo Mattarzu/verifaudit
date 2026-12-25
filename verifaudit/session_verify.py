@@ -99,9 +99,12 @@ _SKIP_PATTERNS = (
     (re.compile(r"\bxdescribe\s*\("), "xdescribe("),
 )
 _DELETE_COMMAND = re.compile(
-    r"(?:^|[\s;&|])(?:rm|unlink|git\s+rm)\b",
+    r"(?:^|[\s;&|])(?:[^\s;&|]*/)?(?:rm|unlink)\b"
+    r"|(?:^|[\s;&|])(?:[^\s;&|]*/)?git\s+rm\b",
     re.IGNORECASE,
 )
+_ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_COMMAND_WRAPPERS = {"sudo", "env", "command", "time"}
 _CLAUDE_TYPES = {"user", "assistant", "system", "result", "progress", "summary"}
 _CODEX_TYPES = {
     "session_meta", "response_item", "event_msg", "turn_context",
@@ -488,6 +491,29 @@ def _split_shell_commands(command: str) -> list[str]:
     return [part.strip() for part in parts if part.strip()]
 
 
+def _strip_command_prefix(tokens: list[str]) -> list[str]:
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if _ENV_ASSIGNMENT.match(token):
+            index += 1
+            continue
+        if os.path.basename(token) in _COMMAND_WRAPPERS:
+            index += 1
+            while index < len(tokens):
+                option = tokens[index]
+                if option == "--":
+                    index += 1
+                    break
+                if option.startswith("-"):
+                    index += 1
+                    continue
+                break
+            continue
+        break
+    return tokens[index:]
+
+
 def _deleted_paths_from_command(command: str) -> list[str]:
     if not _DELETE_COMMAND.search(command):
         return []
@@ -497,12 +523,18 @@ def _deleted_paths_from_command(command: str) -> list[str]:
             tokens = shlex.split(part)
         except ValueError:
             tokens = part.split()
+        tokens = _strip_command_prefix(tokens)
         if not tokens:
             continue
         rest: list[str]
-        if tokens[0] in {"rm", "unlink"}:
+        command_name = os.path.basename(tokens[0])
+        if command_name in {"rm", "unlink"}:
             rest = tokens[1:]
-        elif tokens[0] == "git" and len(tokens) > 1 and tokens[1] == "rm":
+        elif (
+            command_name == "git"
+            and len(tokens) > 1
+            and os.path.basename(tokens[1]) == "rm"
+        ):
             rest = tokens[2:]
         else:
             continue
