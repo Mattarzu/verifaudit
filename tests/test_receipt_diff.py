@@ -169,3 +169,19 @@ def test_missing_pair_and_mixed_flags_exit_2():
         "--before", str(FIXTURES / "baseline.json"),
     )
     assert mixed.returncode == 2
+
+
+def test_diff_compares_the_exact_receipts_it_verified(monkeypatch):
+    from verifaudit import receipt_verify
+
+    paths = [FIXTURES / "baseline.json", FIXTURES / "regression.json"]
+    reads = []
+    read = receipt_verify.load_json
+
+    def record(path):
+        reads.append(path)
+        return read(path)
+
+    monkeypatch.setattr(receipt_verify, "load_json", record)
+    assert compare_receipts(*paths)["regression"]
+    assert reads == paths

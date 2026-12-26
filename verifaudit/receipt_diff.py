@@ -7,7 +7,7 @@ from pathlib import Path
 
 from verifaudit.__main__ import FormatError
 from verifaudit.receipt_io import public_label
-from verifaudit.receipt_verify import inspect_receipt, load_receipt
+from verifaudit.receipt_verify import load_consistent_receipt
 
 DIFF_SCHEMA = "verifaudit-receipt-diff/v1"
 _UNSTABLE = {"no_evaluable", "inestable"}
@@ -37,13 +37,6 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{border-bottom:1px solid var(--line);text-align:left;padding:8px 6px;vertical-align:top}
 footer{padding:28px 0 40px;color:var(--muted);font-size:14px}
 """.strip()
-
-
-def _require_clean_load(path: Path) -> dict:
-    inspected = inspect_receipt(path)
-    if inspected["status"] in {"digest_mismatch", "integrity_failure"}:
-        raise FormatError("receipt: comprobante con digest o integridad inválidos")
-    return load_receipt(path)
 
 
 def _candidate_map(receipt: dict) -> dict[tuple[str, str], dict]:
@@ -154,8 +147,8 @@ def compare_payloads(before: dict, after: dict, *, before_label: str, after_labe
 
 
 def compare_receipts(before: Path, after: Path) -> dict:
-    left = _require_clean_load(before)
-    right = _require_clean_load(after)
+    left = load_consistent_receipt(before)
+    right = load_consistent_receipt(after)
     return compare_payloads(
         left, right, before_label=public_label(before), after_label=public_label(after),
     )

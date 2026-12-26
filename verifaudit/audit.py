@@ -10,6 +10,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable, Protocol
 
+MAX_REPETITIONS = 5
+
 
 class Candidate(Protocol):
     category: str
@@ -120,8 +122,8 @@ def trial_candidates(task: Path, timeout: float = 15.0, repetitions: int = 3):
     """Repeat the isolated runner; each run_task call creates fresh workdirs."""
     from verifaudit.runner import run_task
 
-    if type(repetitions) is not int or not 1 <= repetitions <= 5:
-        raise ValueError("repeticiones debe estar entre 1 y 5")
+    if type(repetitions) is not int or not 1 <= repetitions <= MAX_REPETITIONS:
+        raise ValueError(f"repeticiones debe estar entre 1 y {MAX_REPETITIONS}")
     if repetitions == 1:
         return run_task(task, timeout=timeout)
 

@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from verifaudit.__main__ import FormatError
-from verifaudit.audit import classify
+from verifaudit.audit import MAX_REPETITIONS, classify
 from verifaudit.receipt import RECEIPT_SCHEMA
 from verifaudit.receipt_io import is_digest, load_json, public_label
 from verifaudit.receipt_tamper import validate_tamper_payload
@@ -150,7 +150,11 @@ def _integrity_errors(receipt: dict) -> list[str]:
     if receipt["status"] != expected:
         errors.append("status_mismatch")
     if "candidates" in receipt:
-        if any(_contradictory_trials(row) for row in receipt["candidates"]):
+        # A missing candidate in a repetition gets a no_evaluable slot. The
+        # runner never shortens a vector. Legacy rows may omit it entirely.
+        counts = {len(row["trials"]) for row in receipt["candidates"] if "trials" in row}
+        if (len(counts) > 1 or any(count > MAX_REPETITIONS for count in counts)
+                or any(_contradictory_trials(row) for row in receipt["candidates"])):
             errors.append("trials_mismatch")
         objects = [
             SimpleNamespace(
@@ -174,7 +178,7 @@ def _integrity_errors(receipt: dict) -> list[str]:
     return errors
 
 
-def inspect_receipt(path: Path, *, include_evidence: bool = False) -> dict:
+def _inspect_receipt(path: Path, *, include_evidence: bool = False) -> tuple[dict, dict]:
     receipt = load_receipt(path)
     recomputed = canonical_receipt_digest(receipt)
     declared = receipt.get("receipt_sha256")
@@ -210,7 +214,20 @@ def inspect_receipt(path: Path, *, include_evidence: bool = False) -> dict:
             "candidates": len(candidates),
             "with_trials": sum("trials" in item for item in candidates),
         }
+    return receipt, row
+
+
+def inspect_receipt(path: Path, *, include_evidence: bool = False) -> dict:
+    _, row = _inspect_receipt(path, include_evidence=include_evidence)
     return row
+
+
+def load_consistent_receipt(path: Path) -> dict:
+    """Return the exact payload checked, retaining blocking tamper findings for comparison."""
+    receipt, row = _inspect_receipt(path)
+    if row["status"] in {"digest_mismatch", "integrity_failure"}:
+        raise FormatError("receipt: comprobante con digest o integridad inválidos")
+    return receipt
 
 
 def verify_receipts(paths: list[Path], *, include_evidence: bool = False) -> dict:

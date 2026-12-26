@@ -75,6 +75,10 @@ def _absolute_nofollow(path: Path) -> Path:
     absolute = path.absolute()
     if ".." in absolute.parts:
         raise FormatError("manifest: no se permite .. en la ruta")
+    # Linux treats // and / as the same root. pathlib preserves the double
+    # slash, which otherwise breaks the lexical check for an in-tree manifest.
+    if absolute.anchor == "//":
+        return Path("/", *absolute.parts[1:])
     return absolute
 
 
@@ -213,9 +217,7 @@ def collect_files(root: Path, skip: str | None = None) -> list[tuple[str, bytes]
 
 def _relative_inside(root: Path, target: Path) -> str | None:
     root_abs = _absolute_nofollow(root)
-    target_abs = target.absolute()
-    if ".." in target_abs.parts:
-        raise FormatError("manifest: no se permite .. en la ruta")
+    target_abs = _absolute_nofollow(target)
     try:
         relative = target_abs.relative_to(root_abs)
     except ValueError:

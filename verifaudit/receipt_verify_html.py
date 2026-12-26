@@ -49,7 +49,7 @@ details::details-content{display:block;content-visibility:visible}
 _ERRORS = {
     "status_mismatch": "El veredicto contradice los hallazgos.",
     "candidates_mismatch": "La clasificación de los candidatos contradice el informe.",
-    "trials_mismatch": "Hay corridas que contradicen el estado del candidato.",
+    "trials_mismatch": "Hay corridas que contradicen el estado del candidato o la cantidad de repeticiones.",
 }
 
 
