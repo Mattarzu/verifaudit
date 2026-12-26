@@ -44,11 +44,11 @@ def test_golden_report_is_reproducible(monkeypatch, tmp_path):
         dest = tmp_path / f"report-{run_number}.json"
         # A report about a directory must ignore ordinary files next to its tasks.
         (root / "README.md").write_text("not a task", encoding="utf-8")
-        assert main(["run", str(root), "--out", str(dest)]) == 0
+        assert main(["run", str(root), "--out", str(dest)]) == 3
         assert dest.read_bytes() == (GOLDEN / "report.json").read_bytes()
         assert dest.with_suffix(".md").read_bytes() == (GOLDEN / "report.md").read_bytes()
         legacy = tmp_path / f"legacy-{run_number}.json"
-        assert main(["run", str(root), "--out", str(legacy), "--repeticiones", "1"]) == 0
+        assert main(["run", str(root), "--out", str(legacy), "--repeticiones", "1"]) == 3
         assert legacy.read_bytes() == (GOLDEN / "report-v1.json").read_bytes()
         assert legacy.with_suffix(".md").read_bytes() == (GOLDEN / "report-v1.md").read_bytes()
 
@@ -58,7 +58,7 @@ def test_no_evaluable_is_null_not_zero(monkeypatch, tmp_path):
     (root / "one").mkdir(parents=True)
     out = tmp_path / "result.json"
     monkeypatch.setattr("verifaudit.runner.run_task", lambda task, timeout: outcomes("pendiente"))
-    assert main(["run", str(root), "--out", str(out)]) == 0
+    assert main(["run", str(root), "--out", str(out)]) == 3
     assert json.loads(out.read_text())["summary"]["score"] is None
     assert "Nota: **N/A**" in out.with_suffix(".md").read_text()
     monkeypatch.setattr("verifaudit.runner.run_task", lambda task, timeout: outcomes("debil"))
@@ -98,12 +98,12 @@ def test_single_task_run_keeps_jsonl(monkeypatch, tmp_path, capsys):
 def test_actual_module_cli_report(tmp_path):
     out = tmp_path / "actual.json"
     cmd = [sys.executable, "-m", "verifaudit", "run", "tasks/t01", "--out", str(out)]
-    subprocess.run(cmd, cwd=ROOT, check=True, timeout=30)
+    run = subprocess.run(cmd, cwd=ROOT, capture_output=True, timeout=30)
     payload = json.loads(out.read_text())
     assert payload["schema_version"] == 2
     assert len(payload["tasks"]) == 1
     assert payload["tasks"][0]["task"] == "t01"
-    assert payload["summary"]["score"] in (100, None)
+    assert (payload["summary"]["score"], run.returncode) in ((100, 0), (None, 3))
     assert out.with_suffix(".md").is_file()
 
 

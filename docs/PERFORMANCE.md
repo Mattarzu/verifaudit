@@ -65,6 +65,6 @@ python3 -B -m verifaudit check fixtures/performance/store-day
 python3 -B -m verifaudit audit fixtures/performance/store-day
 ~~~
 
-El primer comando requiere pytest 9.2.0. El último usa el aislamiento Linux del proyecto y se interpreta por el campo `status`, incluso si el proceso sale con 0. Véase [cierre de caja](STORE-DAY.md). El chequeo de formato y el ensayo de 15 observaciones se pueden ejecutar sin Bubblewrap. Si el entorno no admite aislamiento, la auditoría de candidatos queda pendiente con `no_evaluable`.
+El primer comando requiere pytest 9.2.0. El último usa el aislamiento Linux del proyecto y se interpreta por el campo `status`, incluso si el proceso sale con 0. Véase [cierre de caja](STORE-DAY.md). El chequeo de formato y el ensayo de 15 observaciones se pueden ejecutar sin Bubblewrap. Si el entorno no admite aislamiento, la auditoría de candidatos queda pendiente con `no_evaluable` y código de salida 3.
 
 Las pruebas opcionales de interfaz se encuentran en `tests/check_ui.cjs` y `tests/check_layout.cjs`. Cada una detalla sus dependencias de desarrollo y la forma de ejecución. No se necesitan paquetes de Node para generar o abrir el informe.

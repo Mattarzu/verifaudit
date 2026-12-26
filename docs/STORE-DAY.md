@@ -72,5 +72,5 @@ The first command validates layout only. The second uses the
 With working Bubblewrap and sandbox pytest, the expected status is
 `sana` when the reference and both alternatives pass and all three mutants
 fail. Read the JSON status even when the command exits successfully.
-If isolation is unavailable, expect `no_evaluable`. Keep candidate code
+If isolation is unavailable, expect `no_evaluable` and exit code 3. Keep candidate code
 inside the runner. The replay cannot replace that evidence.

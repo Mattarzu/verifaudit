@@ -99,16 +99,19 @@ def test_parent_traversal_in_task_path_is_rejected(tmp_path):
     assert task_sha256(task) == task_sha256(FIXTURE)
 
 
+def assert_audit_exit(result, payload):
+    assert (payload["status"], result.returncode) in {("sana", 0), ("no_evaluable", 3)}, result.stderr
+
+
 def test_audit_json_includes_receipt_without_dropping_fields():
     result = cli("audit", str(FIXTURE))
-    assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
-    assert payload["status"]
+    assert_audit_exit(result, payload)
     assert "findings" in payload
     assert payload["receipt_schema"] == RECEIPT_SCHEMA
     assert payload["task_sha256"] == task_sha256(FIXTURE)
     default = cli("audit", str(FIXTURE), "--format", "json")
-    assert default.returncode == 0
+    assert_audit_exit(default, json.loads(default.stdout))
     assert json.loads(default.stdout)["task_sha256"] == payload["task_sha256"]
 
 
@@ -116,7 +119,7 @@ def test_verify_receipt_match_modified_and_invalid(tmp_path):
     task = copy(tmp_path)
     report = tmp_path / "report.json"
     audited = cli("audit", str(task))
-    assert audited.returncode == 0, audited.stderr
+    assert_audit_exit(audited, json.loads(audited.stdout))
     report.write_text(audited.stdout, encoding="utf-8")
     matched = cli("verify-receipt", str(task), str(report))
     assert matched.returncode == 0, matched.stderr
@@ -186,9 +189,9 @@ def test_audit_html_cli_includes_verdict_and_does_not_modify_task(tmp_path):
     task = copy(tmp_path)
     before = snapshot(task)
     result = cli("audit", str(task), "--format", "html")
-    assert result.returncode == 0, result.stderr
     document = result.stdout
     payload = json.loads(cli("audit", str(task)).stdout)
+    assert_audit_exit(result, payload)
     assert payload["status"] in document
     assert payload["task_sha256"] in document
     assert RECEIPT_SCHEMA in document

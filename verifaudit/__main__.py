@@ -6,12 +6,14 @@ import hashlib
 import json
 import re
 import stat
+import sys
 import tomllib
 from pathlib import Path
 
 from verifaudit.tamper import add_command as add_tamper_command
 from verifaudit.tamper import run_command as run_tamper
 
+EXIT_NO_EVALUABLE = 3
 MAX_BYTES = 1_048_576
 AREAS = {"base", "referencia", "tests", "mutantes", "alternativas"}
 IDENT = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}")
@@ -139,9 +141,27 @@ def check(root: Path) -> tuple[str, int, int]:
     return name, mutants, alternatives
 
 
+def _execution_exit(tasks: list[dict]) -> int:
+    """Keep report delivery separate from availability of the underlying evidence."""
+    if not tasks:
+        print("VerifAudit: no_evaluable (colección vacía)", file=sys.stderr)
+        return EXIT_NO_EVALUABLE
+
+    # A failing reference takes precedence over missing evidence in the verdict.
+    incomplete = sum(
+        task["status"] == "no_evaluable"
+        or any(item["cause"] in {"no_evaluable", "entorno"} for item in task["findings"])
+        for task in tasks
+    )
+    if incomplete:
+        print(f"VerifAudit: no_evaluable (tareas con evidencia incompleta: {incomplete}/{len(tasks)})",
+              file=sys.stderr)
+        return EXIT_NO_EVALUABLE
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     # Keep the existing parser (including its help and error bytes) unchanged.
-    import sys
     actual = sys.argv[1:] if argv is None else argv
     if actual and actual[0] == "receipt-bundle":
         from verifaudit.receipt_bundle import main as bundle_main
@@ -207,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
         else:
             raise AssertionError(args.format)
-        return 0
+        return _execution_exit([payload])
     if args.command == "verify-receipt":
         from verifaudit.receipt import verify_receipt
         try:
@@ -254,20 +274,20 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
     if args.command == "run" and args.out is not None:
-        from math import isfinite
         from verifaudit.report import FormatError as ReportError
         from verifaudit.report import build_report, report_paths, save_reports
+        from verifaudit.runner import validate_timeout
         try:
-            if not isfinite(args.timeout) or not 0 < args.timeout <= 300:
-                raise FormatError("timeout debe estar entre 0 y 300 segundos")
+            validate_timeout(args.timeout)
             destinations = report_paths(args.out, args.task)
-            save_reports(build_report(args.task, args.timeout, args.repeticiones), destinations)
+            report = build_report(args.task, args.timeout, args.repeticiones)
+            save_reports(report, destinations)
         except (OSError, ValueError) as exc:
             reason = str(exc) if isinstance(exc, (FormatError, ReportError)) else "ruta de entrada o salida inaccesible"
             parser.exit(2, f"Error de informe: {reason}\n")
-        return 0
+        return _execution_exit(report["tasks"])
     if args.command == "run":
-        from verifaudit.audit import trial_candidates
+        from verifaudit.audit import classify, trial_candidates
         try:
             results = trial_candidates(args.task, args.timeout, args.repeticiones)
         except (OSError, ValueError) as exc:
@@ -275,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.exit(2, f"Error de formato: {reason}\n")
         for result in results:
             print(json.dumps(result.to_dict(), ensure_ascii=False, sort_keys=True))
-        return 0
+        return _execution_exit([classify(results).to_dict()])
     try:
         task, mutants, alternatives = check(args.task)
     except (OSError, ValueError) as exc:
