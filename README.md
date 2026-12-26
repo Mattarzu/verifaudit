@@ -25,9 +25,16 @@ python -m verifaudit tamper BASE HEAD --repo .
   means format valid; exit 2 means invalid or unavailable input.
 - `run` prints one JSON line per candidate. `audit` prints a JSON verdict and
   findings, plus `task_sha256` and `receipt_schema`. `--format json` is the
-  default; `--format html` writes a self-contained offline report. Inspect the
-  verdict: exit 0 means the report was emitted, not that the verifier was
-  healthy.
+  default. `--format html` writes a self-contained offline report.
+- `run`, `run --out` and `audit` return **3** for `no_evaluable`. They still emit
+  the evidence and write a short diagnostic to stderr. This includes a missing
+  sandbox, timeouts, unstable trials and missing negative controls. Incomplete
+  evidence still triggers 3 when a failed reference takes precedence in the
+  verdict (`tarea_invalida`). One incomplete task is enough for a batch to exit
+  3, as is an empty collection. A command or I/O error exits 2.
+  Exit 0 means the command completed without missing evidence. Inspect the
+  verdict separately for findings or invalid tasks. Expected mutant failures
+  do not change the exit code. Receipt verification has its own exit codes.
 - `audit --tamper-report REPORT.json` optionally attaches a previously generated
   `verifaudit-tamper/v1` report. For example:
   `python -m verifaudit audit tasks/t01 --format html --tamper-report tamper.json`.
@@ -272,7 +279,7 @@ counts, and findings as a local HTML document.
 python -m verifaudit run tasks/ --out informe.json
 ```
 
-This writes `informe.json` (schema version 1) and `informe.md` to an existing
+This writes `informe.json` (schema 2 by default) and `informe.md` to an existing
 output directory outside the input tree. Reusing the same output name
 replaces both report files. Report mode takes a single task or the immediate
 task directories in a collection. Without `--out`, the existing single-task

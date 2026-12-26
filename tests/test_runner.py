@@ -125,12 +125,13 @@ def test_cli_available_or_fail_closed_and_source_unchanged(tmp_path):
               for p in task.rglob("*") if p.is_file()}
     completed = subprocess.run([os.sys.executable, "-m", "verifaudit", "run", str(task)],
                                cwd=ROOT, text=True, capture_output=True, check=False)
-    assert completed.returncode == 0, completed.stderr
     got = [json.loads(line) for line in completed.stdout.splitlines()]
     assert len(got) == 4
     if runner._preflight(5):
+        assert completed.returncode == 0, completed.stderr
         assert [r["status"] for r in got] == ["pass", "fail", "pass", "pass"]
     else:
+        assert completed.returncode == 3, completed.stderr
         assert [r["status"] for r in got] == ["no_evaluable"] * 4
         assert all(r["reason"] == "sandbox_unavailable" for r in got)
     assert before == {str(p.relative_to(task)): hashlib.sha256(p.read_bytes()).hexdigest()
@@ -191,3 +192,21 @@ def test_runner_rejects_undeclared_mounts_before_any_process(tmp_path, monkeypat
 
     assert len(result) == 4
     assert all(item.status == "no_evaluable" and item.reason == "sandbox_policy_invalid" for item in result)
+
+
+@pytest.mark.parametrize("code, reported", [(0, False), (1, True), (0, 0.0), (1, 1.0)])
+def test_report_exitstatus_must_be_an_integer(code, reported):
+    outcome = "failed" if code else "passed"
+    record = {"exitstatus": reported, "seen": [["call", outcome]], "collect_errors": []}
+    assert runner._classify(code, record) == ("no_evaluable", "invalid_report")
+
+
+@pytest.mark.parametrize("raw", [
+    b'{"exitstatus":1,"exitstatus":0,"seen":[["call","passed"]],"collect_errors":[]}',
+    b"[" * 2000 + b"]" * 2000,
+    b'{"exitstatus":0,"seen":[["call","passed"]],"collect_errors":[]}' + b" " * 131072,
+])
+def test_ambiguous_or_excessive_report_is_not_a_pass(tmp_path, raw):
+    path = tmp_path / "report.json"
+    path.write_bytes(raw)
+    assert runner._classify(0, runner._read_report(path))[0] == "no_evaluable"

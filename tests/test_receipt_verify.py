@@ -170,7 +170,7 @@ def test_markdown_escapes_pipes_and_newlines(capsys):
 
 def test_existing_audit_receipt_still_verifies_against_task(tmp_path):
     audited = cli("audit", str(ROOT / "tasks" / "t01"))
-    assert audited.returncode == 0, audited.stderr
+    assert (json.loads(audited.stdout)["status"], audited.returncode) in {("sana", 0), ("no_evaluable", 3)}
     report = tmp_path / "report.json"
     report.write_text(audited.stdout, encoding="utf-8")
     verified = cli("verify-receipt", str(ROOT / "tasks" / "t01"), str(report))

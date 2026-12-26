@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-import json
 import math
 import os
 from pathlib import Path
@@ -12,10 +11,12 @@ import stat
 import tempfile
 
 from verifaudit.__main__ import FormatError, check, equivalent_mutants, task_manifest
+from verifaudit.receipt_io import parse_json
 
 BWRAP = Path("/usr/bin/bwrap")
 PYTHON = "/usr/bin/python3"
 DEFAULT_TIMEOUT = 15.0
+MAX_REPORT_BYTES = 128 * 1024
 # System libraries only. No host home, source-task tree, environment, or network.
 SYSTEM_MOUNTS = ("/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc/ld.so.cache", "/etc/alternatives")
 # Keep the trust boundary independent of the caller's mount configuration.
@@ -71,13 +72,27 @@ def sandbox_args(work: Path, results: Path, plugin: Path, tests: Path) -> list[s
     return args
 
 
+def _read_report(path: Path) -> object:
+    """Read bounded, unambiguous JSON from the candidate's result directory."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                return None
+            content = stream.read(MAX_REPORT_BYTES + 1)
+        return parse_json(content) if len(content) <= MAX_REPORT_BYTES else None
+    except (OSError, ValueError):
+        return None
+
+
 def _classify(exitcode: int, record: object) -> tuple[str, str]:
     if not isinstance(record, dict) or set(record) != {"exitstatus", "seen", "collect_errors"}:
         return "no_evaluable", "missing_report"
     if record["collect_errors"] != []:
         return "no_evaluable", "collection_error"
     seen = record["seen"]
-    if type(exitcode) is not int or record["exitstatus"] != exitcode or not isinstance(seen, list):
+    if (type(exitcode) is not int or type(record["exitstatus"]) is not int
+            or record["exitstatus"] != exitcode or not isinstance(seen, list)):
         return "no_evaluable", "invalid_report"
     if any(not isinstance(x, list) or len(x) != 2 or
            x[0] not in ("setup", "call", "teardown") or
@@ -118,9 +133,13 @@ def _preflight(timeout: float) -> bool:
         return False
 
 
-def run_task(task: Path, timeout: float = DEFAULT_TIMEOUT) -> list[CandidateResult]:
+def validate_timeout(timeout: float) -> None:
     if not math.isfinite(timeout) or timeout <= 0 or timeout > 300:
-        raise ValueError("timeout debe estar entre 0 y 300 segundos")
+        raise FormatError("timeout debe estar entre 0 y 300 segundos")
+
+
+def run_task(task: Path, timeout: float = DEFAULT_TIMEOUT) -> list[CandidateResult]:
+    validate_timeout(timeout)
     check(task)
     root = task.absolute()
     declared = equivalent_mutants(task_manifest(root), root / "mutantes")
@@ -159,18 +178,7 @@ def run_task(task: Path, timeout: float = DEFAULT_TIMEOUT) -> list[CandidateResu
                 completed = subprocess.run(sandbox_args(work, results, plugin, tests), stdin=subprocess.DEVNULL,
                                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                            timeout=timeout, check=False)
-                report = results / "report.json"
-                try:
-                    # The result is produced by the task, not a trusted host path.
-                    fd = os.open(report, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-                    with os.fdopen(fd, "rb") as stream:
-                        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-                            raise OSError("not a regular report")
-                        content = stream.read(131073)
-                    record = json.loads(content) if len(content) <= 131072 else None
-                except (OSError, UnicodeError, ValueError):
-                    record = None
-                status, reason = _classify(completed.returncode, record)
+                status, reason = _classify(completed.returncode, _read_report(results / "report.json"))
             except subprocess.TimeoutExpired:
                 status, reason = "no_evaluable", "timeout"
             except OSError:

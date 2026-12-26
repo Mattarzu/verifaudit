@@ -136,13 +136,14 @@ def test_audit_cli_reports_machine_readable_result():
         timeout=30,
         check=False,
     )
-    assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
     if _preflight(5):
+        assert result.returncode == 0, result.stderr
         assert payload["status"] == "sana"
         assert payload["findings"] == []
         assert all(len(row["trials"]) == 3 for row in payload["candidates"])
     else:
+        assert result.returncode == 3, result.stderr
         assert payload["status"] == "no_evaluable"
         assert all(f["cause"] == "no_evaluable" for f in payload["findings"])
 
