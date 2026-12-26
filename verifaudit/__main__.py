@@ -189,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     verify.add_argument("report", type=Path)
     receipt_verify = sub.add_parser("receipt-verify")
     receipt_verify.add_argument("receipts", nargs="+", type=Path)
-    receipt_verify.add_argument("--format", choices=("json", "md"), default="json")
+    receipt_verify.add_argument("--format", choices=("json", "md", "html"), default="json")
     receipt_diff = sub.add_parser("receipt-diff")
     receipt_diff.add_argument("baseline", nargs="?", type=Path)
     receipt_diff.add_argument("current", nargs="?", type=Path)
@@ -242,7 +242,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "receipt-verify":
         from verifaudit.receipt_verify import render_verify, verify_receipts
         try:
-            result = verify_receipts(args.receipts)
+            result = verify_receipts(args.receipts, include_evidence=args.format == "html")
             rendered = render_verify(result, args.format)
         except (OSError, ValueError) as exc:
             reason = str(exc) if isinstance(exc, (FormatError, ValueError)) else "archivo o carpeta inaccesible"

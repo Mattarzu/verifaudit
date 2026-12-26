@@ -12,6 +12,7 @@ python -m verifaudit audit tasks/t01
 python -m verifaudit audit tasks/t01 --format html > audit.html
 python -m verifaudit verify-receipt tasks/t01 report.json
 python -m verifaudit receipt-verify report.json --format json
+python -m verifaudit receipt-verify report.json --format html > evidence.html
 python -m verifaudit receipt-diff baseline.json current.json --format md
 python -m verifaudit receipt-bundle fixtures/receipt_bundle/clean --format html
 python -m verifaudit session-verify fixtures/session_verify/claude-code-verified.jsonl --format json
@@ -50,7 +51,7 @@ python -m verifaudit tamper BASE HEAD --repo .
 - `verify-receipt` recomputes the task digest offline. Exit 0 means the
   `report.json` matches the current tree; exit 1 means the tree or digest
   changed; exit 2 means invalid input.
-- `receipt-verify RECEIPT [RECEIPT ...]` checks one or more saved audit
+- `receipt-verify RECEIPT [RECEIPT ...] [--format json|md|html]` checks one or more saved audit
   receipts without reading the task tree. Each path must be a regular UTF-8
   JSON file of at most 1 MiB; symbolic links, FIFOs, parent traversal,
   duplicate keys, unknown fields and invalid types are rejected. The command
@@ -59,7 +60,16 @@ python -m verifaudit tamper BASE HEAD --repo .
   If the receipt declares `receipt_sha256`, it must match. Embedded `tamper`
   metadata is revalidated with the same rules as `--tamper-report`. Status
   and findings must agree with the candidate evidence when `candidates` is
-  present. `--format json` is the default; `--format md` prints a table.
+  present. Where trials are supplied, a stable pass or failure must agree
+  with every trial. An unstable result requires both outcomes and no missing
+  evidence. A conservative `no_evaluable` remains possible when equivalence
+  declarations change. Contradictions cause `trials_mismatch` and exit 1.
+  `--format html` shows the declared audit status, receipt integrity, trial
+  coverage, missing evidence and blocking test changes. It omits free-form
+  details and directory names. An undeclared digest cannot be matched. This
+  check does not authenticate the author or inspect the task tree. Use
+  `verify-receipt TASK REPORT.json` to compare that tree.
+  `--format json` is the default; `--format md` prints a table.
   Output is deterministic and omits wall-clock timestamps and absolute host
   paths. Exit 0 means every receipt is valid and clean; exit 1 means a
   digest or integrity mismatch, or blocking tamper findings; exit 2 means
@@ -115,8 +125,11 @@ python -m verifaudit tamper BASE HEAD --repo .
   (`sort_keys`, compact separators, trailing newline) and never samples the
   clock: `fecha` (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SSZ`) and `seed` appear
   only when supplied. Symbolic links, `..`, special files and oversized trees
-  are rejected. `--out` may point inside the directory; that destination is
-  omitted from the hashed set. Schema: `verifaudit-manifest/v1`. Exit 0 on
+  are rejected. `--out` may point inside the directory. It excludes that
+  path from hashing and never replaces a file. Only an identical, single-link
+  regular file is accepted on repeat runs. New files require Linux
+  `O_TMPFILE` and `/proc/self/fd`. The 1 MiB limit includes the final newline
+  and also applies to stdout. Schema: `verifaudit-manifest/v1`. Exit 0 on
   success; exit 2 on invalid input. See [MANIFEST.md](docs/MANIFEST.md).
 - `verify DIRECTORY [--manifest FILE] [--format json|md|html]` checks the
   directory against a manifest offline. The default manifest is

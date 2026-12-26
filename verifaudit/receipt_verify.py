@@ -132,12 +132,26 @@ def _classified_status(findings: list[dict]) -> str:
     return "sana"
 
 
+def _contradictory_trials(row: dict) -> bool:
+    """Match trial_candidates without promoting uncertain results to passes."""
+    if "trials" not in row or row["status"] == "no_evaluable":
+        # Older receipts omit trials. A changed equivalence declaration can
+        # make a candidate unevaluable even when all trial outcomes agree.
+        return False
+    actual = set(row["trials"])
+    if row["status"] == "inestable":
+        return actual != {"pass", "fail"}
+    return actual != {row["status"]}
+
+
 def _integrity_errors(receipt: dict) -> list[str]:
     errors = []
     expected = _classified_status(receipt["findings"])
     if receipt["status"] != expected:
         errors.append("status_mismatch")
     if "candidates" in receipt:
+        if any(_contradictory_trials(row) for row in receipt["candidates"]):
+            errors.append("trials_mismatch")
         objects = [
             SimpleNamespace(
                 category=row["category"],
@@ -160,7 +174,7 @@ def _integrity_errors(receipt: dict) -> list[str]:
     return errors
 
 
-def inspect_receipt(path: Path) -> dict:
+def inspect_receipt(path: Path, *, include_evidence: bool = False) -> dict:
     receipt = load_receipt(path)
     recomputed = canonical_receipt_digest(receipt)
     declared = receipt.get("receipt_sha256")
@@ -190,13 +204,19 @@ def inspect_receipt(path: Path) -> dict:
             "findings": receipt["tamper"]["findings"],
         },
     }
+    if include_evidence:
+        candidates = receipt.get("candidates", [])
+        row["evidence"] = {
+            "candidates": len(candidates),
+            "with_trials": sum("trials" in item for item in candidates),
+        }
     return row
 
 
-def verify_receipts(paths: list[Path]) -> dict:
+def verify_receipts(paths: list[Path], *, include_evidence: bool = False) -> dict:
     if not paths:
         raise FormatError("receipt: se requiere al menos un comprobante")
-    rows = [inspect_receipt(path) for path in paths]
+    rows = [inspect_receipt(path, include_evidence=include_evidence) for path in paths]
     return {
         "schema": VERIFY_SCHEMA,
         "ok": all(row["clean"] for row in rows),
@@ -261,4 +281,7 @@ def render_verify(result: dict, fmt: str) -> str:
         return json.dumps(result, ensure_ascii=False, sort_keys=True) + "\n"
     if fmt == "md":
         return render_verify_markdown(result)
+    if fmt == "html":
+        from verifaudit.receipt_verify_html import render_html
+        return render_html(result)
     raise FormatError("receipt: formato no soportado")

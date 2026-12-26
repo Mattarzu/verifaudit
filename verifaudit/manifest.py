@@ -182,6 +182,7 @@ def _walk(fd: int, prefix: str, skip: str | None, files: list[tuple[str, bytes]]
         if not stat.S_ISREG(observed.st_mode):
             raise FormatError("manifest: se requiere un archivo regular o un directorio")
         if skip is not None and relative == skip:
+            counters["skipped"] = 1
             continue
         data = _read_regular(fd, name, observed)
         counters["bytes"] += len(data)
@@ -195,10 +196,13 @@ def _walk(fd: int, prefix: str, skip: str | None, files: list[tuple[str, bytes]]
 def collect_files(root: Path, skip: str | None = None) -> list[tuple[str, bytes]]:
     """Return regular files as sorted (relative POSIX path, bytes) pairs."""
     files: list[tuple[str, bytes]] = []
-    counters = {"entries": 0, "bytes": 0}
+    counters = {"entries": 0, "bytes": 0, "skipped": 0}
     with _open_directory(root) as (_absolute, fd):
         before = os.fstat(fd)
         _walk(fd, "", skip, files, counters)
+        # A new in-tree manifest will itself count as an entry during verify.
+        if skip is not None and not counters["skipped"] and counters["entries"] == MAX_DIRECTORY_ENTRIES:
+            raise FormatError("manifest: demasiadas entradas en el árbol")
         after = os.fstat(fd)
         if (before.st_dev, before.st_ino, before.st_mtime_ns, before.st_ctime_ns) != (
                 after.st_dev, after.st_ino, after.st_mtime_ns, after.st_ctime_ns):
@@ -378,6 +382,7 @@ def load_manifest(path: Path) -> tuple[dict, bytes]:
 
 
 def _write_regular(path: Path, data: bytes) -> None:
+    """Publish complete bytes without ever opening an existing file for writing."""
     absolute = _absolute_nofollow(path)
     parent = absolute.parent
     if not absolute.name or absolute.name in {".", ".."}:
@@ -389,26 +394,44 @@ def _write_regular(path: Path, data: bytes) -> None:
             observed = None
         except OSError as exc:
             raise FormatError("manifest: destino inaccesible") from exc
-        if observed is not None and (stat.S_ISLNK(observed.st_mode) or not stat.S_ISREG(observed.st_mode)):
-            raise FormatError("manifest: el destino debe ser un archivo regular")
-        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
+        if observed is not None:
+            if not stat.S_ISREG(observed.st_mode) or observed.st_nlink != 1:
+                raise FormatError("manifest: se requiere un archivo regular sin enlaces adicionales")
+            if observed.st_size == len(data) and _read_regular(fd, absolute.name, observed) == data:
+                return
+            raise FormatError("manifest: el destino ya existe con otro contenido")
+
+        # Linux O_TMPFILE keeps partial writes out of the evidence tree. Linking
+        # the open inode is atomic and fails if a competing writer took the name.
+        if not hasattr(os, "O_TMPFILE"):
+            raise FormatError("manifest: plataforma sin publicación segura")
         try:
-            created = os.open(absolute.name, flags, 0o644, dir_fd=fd)
+            created = os.open(".", os.O_WRONLY | os.O_TMPFILE, 0o600, dir_fd=fd)
+            try:
+                remaining = memoryview(data)
+                while remaining:
+                    count = os.write(created, remaining)
+                    if count <= 0:
+                        raise FormatError("manifest: escritura incompleta")
+                    remaining = remaining[count:]
+                os.fsync(created)
+                os.link(f"/proc/self/fd/{created}", absolute.name,
+                        dst_dir_fd=fd, follow_symlinks=True)
+            finally:
+                os.close(created)
         except OSError as exc:
-            raise FormatError("manifest: no se pudo escribir el manifiesto") from exc
-        try:
-            written = 0
-            while written < len(data):
-                written += os.write(created, data[written:])
-        finally:
-            os.close(created)
+            raise FormatError("manifest: no se pudo publicar el manifiesto de forma segura") from exc
 
 
 def write_manifest(root: Path, destination: Path | None, *, fecha: str | None = None,
                    seed: str | None = None) -> tuple[dict, bytes]:
     skip = _relative_inside(root, destination) if destination is not None else None
+    if skip is not None:
+        safe_relative_path(skip)
     payload = build_manifest(root, fecha=fecha, seed=seed, skip=skip)
     raw = canonical_bytes(payload)
+    if len(raw) > MAX_MANIFEST_BYTES:
+        raise FormatError("manifest: manifiesto demasiado grande")
     if destination is not None:
         _write_regular(destination, raw)
     return payload, raw
@@ -617,7 +640,7 @@ def main(argv: list[str]) -> int:
             allow_abbrev=False,
         )
         parser.add_argument("directory", type=Path)
-        parser.add_argument("--out", type=Path, help="escribe el manifiesto canónico en este archivo")
+        parser.add_argument("--out", type=Path, help="crea el manifiesto sin sobrescribir archivos")
         parser.add_argument("--fecha", help="fecha fijada YYYY-MM-DD o YYYY-MM-DDTHH:MM:SSZ")
         parser.add_argument("--seed", help="semilla fijada; no se genera al azar")
         args = parser.parse_args(argv[1:])
