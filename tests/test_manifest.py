@@ -488,3 +488,25 @@ def test_inside_out_reserves_a_valid_directory_entry(tmp_path, monkeypatch):
     monkeypatch.setattr(manifest_module, "MAX_DIRECTORY_ENTRIES", 5)
     write_manifest(bundle, out)
     assert verify_bundle(bundle, out)["ok"]
+
+
+@pytest.mark.parametrize("double_root", [True, False])
+def test_linux_double_slash_keeps_manifest_inside_bundle(tmp_path, double_root):
+    bundle = copy_bundle(tmp_path)
+    out = bundle / "manifest.json"
+    if double_root:
+        bundle = Path("/" + str(bundle))
+    else:
+        out = Path("/" + str(out))
+    raw = write_manifest(bundle, out)[1]
+    assert verify_bundle(bundle, out)["ok"]
+    assert write_manifest(bundle, out)[1] == raw
+
+
+def test_linux_double_slash_reserves_the_manifest_slot(tmp_path, monkeypatch):
+    bundle = copy_bundle(tmp_path)
+    out = Path("/" + str(bundle)) / "manifest.json"
+    monkeypatch.setattr(manifest_module, "MAX_DIRECTORY_ENTRIES", 4)
+    with pytest.raises(FormatError, match="demasiadas entradas"):
+        write_manifest(bundle, out)
+    assert not out.exists()

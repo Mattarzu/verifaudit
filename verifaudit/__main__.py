@@ -10,6 +10,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+from verifaudit.audit import MAX_REPETITIONS
 from verifaudit.tamper import add_command as add_tamper_command
 from verifaudit.tamper import run_command as run_tamper
 
@@ -198,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
     receipt_diff.add_argument("--format", choices=("json", "md", "html"), default="json")
     receipt_diff.add_argument("--fail-on-regression", action="store_true")
     for command in (run, audit):
-        command.add_argument("--repeticiones", type=int, choices=range(1, 6), default=3)
+        command.add_argument("--repeticiones", type=int, choices=range(1, MAX_REPETITIONS + 1), default=3)
     from verifaudit.performance.cli import add_command, run as run_performance
     add_command(sub)
     add_tamper_command(sub)

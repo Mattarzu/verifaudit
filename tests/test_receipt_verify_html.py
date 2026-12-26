@@ -141,3 +141,63 @@ def test_rejected_input_never_emits_partial_html(tmp_path, capsys):
     bad.write_text("{}", encoding="utf-8")
     code, out, err = invoke(capsys, FIXTURES / "clean.json", bad)
     assert code == 2 and out == "" and err
+
+
+@pytest.mark.parametrize("lengths", [(2, 3, 3, 3), (6, 6, 6, 6)])
+@pytest.mark.parametrize("fmt", ["json", "md", "html"])
+def test_impossible_trial_counts_block_even_with_a_matching_digest(lengths, fmt, tmp_path, capsys):
+    payload = clean()
+    for row, count in zip(payload["candidates"], lengths, strict=True):
+        row["trials"] = [row["status"]] * count
+    receipt = save(tmp_path / "wrong-count.json", payload)
+    code = main(["receipt-verify", str(receipt), "--format", fmt])
+    out, err = capsys.readouterr()
+    assert (code, err) == (1, "")
+    if fmt == "json":
+        row = json.loads(out)["receipts"][0]
+        assert row["integrity_errors"] == ["trials_mismatch"]
+        assert row["receipt_sha256_declared"] == row["receipt_sha256"]
+    elif fmt == "md":
+        assert "integrity_failure" in out
+    else:
+        assert "Bloqueado" in out and "cantidad de repeticiones" in out and "Coincide" in out
+
+
+@pytest.mark.parametrize("count", range(1, 6))
+def test_valid_trial_counts_keep_legacy_rows_optional(count, tmp_path):
+    payload = clean()
+    for row in payload["candidates"]:
+        row["trials"] = [row["status"]] * count
+    del payload["candidates"][0]["trials"]
+    receipt = save(tmp_path / "partial.json", payload)
+    result = verify_receipts([receipt], include_evidence=True)
+    assert result["ok"]
+    assert "3 de 4 candidatos con detalle" in render_verify(result, "html")
+
+
+def test_bad_counts_propagate_to_bundle_and_diff(tmp_path, capsys):
+    payload = clean()
+    payload["candidates"][0]["trials"].pop()
+    path = save(tmp_path / "incomplete.json", payload)
+    assert main(["receipt-bundle", str(tmp_path)]) == 1
+    assert json.loads(capsys.readouterr().out)["receipts"][0]["integrity_errors"] == ["trials_mismatch"]
+    with pytest.raises(SystemExit) as exc:
+        main(["receipt-diff", str(FIXTURES / "clean.json"), str(path)])
+    assert exc.value.code == 2
+    out, err = capsys.readouterr()
+    assert not out and "integridad" in err
+
+
+def test_unavailable_audit_keeps_its_exit_and_has_a_consistent_html_receipt(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr("verifaudit.runner._preflight", lambda _: False)
+    task = FIXTURES.parents[1] / "tasks" / "t01"
+    assert main(["audit", str(task), "--repeticiones", "3"]) == 3
+    out, err = capsys.readouterr()
+    assert json.loads(out)["status"] == "no_evaluable" and "no_evaluable" in err
+    path = tmp_path / "audit.json"
+    path.write_text(out, encoding="utf-8")
+
+    code, html, err = invoke(capsys, path)
+    assert (code, err) == (0, "")
+    assert "Auditoría declarada · <strong>no_evaluable</strong>" in html
+    assert "4 de 4 candidatos con detalle" in html and "Revisá la auditoría" in html

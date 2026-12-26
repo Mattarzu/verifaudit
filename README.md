@@ -60,7 +60,8 @@ python -m verifaudit tamper BASE HEAD --repo .
   If the receipt declares `receipt_sha256`, it must match. Embedded `tamper`
   metadata is revalidated with the same rules as `--tamper-report`. Status
   and findings must agree with the candidate evidence when `candidates` is
-  present. Where trials are supplied, a stable pass or failure must agree
+  present. All supplied trial lists in a receipt must have the same length
+  (1 to 5). Older rows may omit the list. A stable pass or failure must agree
   with every trial. An unstable result requires both outcomes and no missing
   evidence. A conservative `no_evaluable` remains possible when equivalence
   declarations change. Contradictions cause `trials_mismatch` and exit 1.
@@ -76,9 +77,10 @@ python -m verifaudit tamper BASE HEAD --repo .
   unreadable, invalid, symlink or oversized input. Schema:
   `verifaudit-receipt-verify/v1`.
 - `receipt-diff BASELINE CURRENT` (or `--before` / `--after`) compares two
-  verified receipts. It reports newly failing or missing candidates, newly
-  added findings, newly added or severity-escalated tamper findings, dropped
-  tamper evidence, and a changed `task_sha256`. `--format json|md|html` is
+  verified receipts. Each input is read once and the comparison uses the
+  exact payload that passed verification. It reports newly failing or missing
+  candidates, new findings, new or escalated tamper findings, dropped tamper
+  evidence, and a changed `task_sha256`. `--format json|md|html` is
   deterministic; HTML is self-contained, offline, and escaped, with no
   scripts or external URLs. Markdown escapes `|` and newlines. Without
   `--fail-on-regression` a completed comparison exits 0 even if regressions
